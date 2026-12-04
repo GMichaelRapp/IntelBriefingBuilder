@@ -2,7 +2,7 @@
 
 Build an eBook for your readers to download and read offline, and save it two ways: as a **PDF**, laid out as book pages, and as an **ePUB**, the reflowable format reading apps use (Apple Books, Kobo, Google Play Books, Thorium, and Kindle through Send to Kindle). You fill in the details and write the text with light markup; the tool sets the pages.
 
-The switch at the top chooses what you are making: **eBook**, **White paper**, or **Intelligence brief**. All three share the same sources, notes, visuals, and markup. This is version 2 of the White Paper Builder; papers and briefs work exactly as before, and are described further down.
+The switch at the top chooses what you are making: **eBook**, **White paper**, **Intelligence brief**, or **Sunday Digest**. All four share the same sources, notes, visuals, and markup. This is version 2 of the White Paper Builder; papers and briefs work exactly as before, and are described further down, after the [Sunday Digest](#sunday-digest).
 
 It is one web page. There is nothing to install, no account, and nothing is sent anywhere.
 
@@ -15,7 +15,7 @@ It is one web page. There is nothing to install, no account, and nothing is sent
 
 ## Quick start
 
-1. **Choose what you are making.** The switch at the top: **eBook**, **White paper** or **Intelligence brief**. All three share sources, notes, visuals and markup.
+1. **Choose what you are making.** The switch at the top: **eBook**, **White paper**, **Intelligence brief** or **Sunday Digest**. All four share sources, notes, visuals and markup.
 2. **Fill in the details.** Title, authors and the rest on the first tab. The pages on the right update as you type.
 3. **Write the text.** Under **Chapters** (or **Body**): `# Title` starts a chapter or section, `[@key, p. 45]` cites a source, `?>` makes a boxed aside, `!>` a pull quote.
 4. **Add your sources.** Under **Sources**, open an OSINT Citation Generator list file or add sources here with **New OSINT source**. Each has an Edit button with the generator’s fields and checks.
@@ -110,6 +110,55 @@ Click **Save ePUB**. The file is an EPUB 3 package that passes the W3C's EPUBChe
 - the title, subtitle, authors, publisher, date, language, description, subjects, series, and an identifier: the ISBN if you give one, otherwise an ID the tool makes once and keeps with the project
 
 The layout reflows: text size, margins, and night mode stay under the reader's control.
+
+## Sunday Digest
+
+Choose **Sunday Digest** at the top. A digest is a weekly issue of short items, grouped in sections, each told in three beats: what happened, why it matters, and what to watch for. It saves as a PDF, on US Letter pages, and as an ePUB.
+
+An issue has these parts:
+
+- a front page: the volume, number, and date; the nameplate between rules; a line under it; "This week," a few sentences on what the items have in common; and "In this issue," every item listed under its section, with its status
+- the sections, each opening with a colored plate, and their numbered items: headline, status, the three beats, and the item's sources at its foot
+- a watch list: every item's "Watch for" line, gathered to check against later issues
+- the Sources page, numbered in order of first citation, as in the brief
+- a colophon: how items are chosen, who publishes the digest, and the ISSN
+
+The tabs are **Issue** (name, volume, number, date, "This week," the beat labels, the word cap, the back page, and the accent color), **Items**, **Visuals**, and **Sources**.
+
+### Writing the items
+
+| Type this | To get |
+|---|---|
+| `# Name` | A section, printed as a colored plate: Geopolitics, Security, Cyber. Sections take teal, bronze, indigo, rust, olive, and slate in turn. |
+| `# Name {#4B4FA3}` | A section in a color you choose |
+| `## Headline {Status}` | A numbered item: 01, 02, 03 across the issue. The status prints under the headline: Confirmed, Single source, Claimed by party. |
+| `What happened: text` | The first beat |
+| `Why it matters: text` | The second beat |
+| `Watch for: text` | The third beat, set in a tinted box and added to the watch list |
+| `[@key]` | The source's number, raised, where you cite it. The item lists its sources, numbered and in short form, at its foot. |
+| `^[note text]` | A footnote, marked \*, †, ‡ so it is not confused with source numbers |
+
+The beats can sit on lines one after another, with no blank lines between them. A section with no `##` items prints as plain text, for a thread you are tracking. Quotations, lists, visuals, and page breaks work as in the brief. The beat labels can be renamed under **Issue**; write the new words in the items too.
+
+The panel above the pages notes an item with no status, a missing beat, no source cited, guidance left in [square brackets], or more words than the cap under **Issue** (150 by default; 0 turns it off).
+
+### Compiling items from a source list
+
+Under **Items**, open **Compile items from a source list**:
+
+1. Click **Open a list file** and choose a list saved from the OSINT Citation Generator, or from WOPR with **Export for OSINT Cites**. Its sources join Sources. **Use sources already here** lists the ones you have.
+2. Untick any you will not run. Sources already cited in the issue are marked and unticked.
+3. Type a section name, new or existing, and click **Add items**.
+
+Each source becomes an item at the end of that section: its title as the headline, a status from the credibility grade of its rating (B2 gives Probable, A1 Confirmed), the three beats with guidance in square brackets, and the source cited in the first beat. Write the beats over the guidance; the checks list what is left.
+
+### The next issue
+
+**New issue** starts the next one from the template, keeping the digest's name, volume, line under the nameplate, beat labels, publisher, website, colophon, ISSN, and accent, and moving the number on by one.
+
+### The digest's ePUB
+
+**Save ePUB** makes an EPUB 3 package that passes EPUBCheck with no errors or warnings. It has a cover drawn as a newsprint front page listing the headlines and their statuses, a title page, a colophon, "This Week" with the issue's contents, one file per section, the watch list, and the sources. Notes are pop-ups at the end of their section; source numbers link to the sources. Its details name the digest as a series, with the issue number, and list the sections as subjects and the headlines in the description.
 
 ## Editing sources
 
@@ -283,9 +332,10 @@ The page runs entirely in your browser and makes no network requests. The fonts 
 
 `index.html` is built from the files in `src/`:
 
-- `src/core.js` turns a paper, a brief, or a book into HTML: notes, citations, numbering, charts, and the contents. It also draws the book cover as SVG, writes the ePUB package (zip, package document, navigation, XHTML), and previews and saves edited OSINT sources. It has no page and no browser code, so the tests run it directly.
+- `src/core.js` turns a paper, a brief, a book, or a digest into HTML: notes, citations, numbering, charts, and the contents. It also lays out digest items from a source list, draws the book and digest covers as SVG, writes the ePUB package (zip, package document, navigation, XHTML), and previews and saves edited OSINT sources. It has no page and no browser code, so the tests run it directly.
 - `src/paper.css` is the printed design of the white paper: page size and margins, the margin column, headings, footnotes, figures, cover, and back page. Paged.js reads it to lay out the pages.
 - `src/brief.css` is the printed design of the intelligence brief, used instead of `paper.css` for a brief.
+- `src/digest.css` is the printed design of the Sunday Digest. Each section's color is set on it as `--sc` by `core.js`.
 - `src/book.css` is the printed design of the eBook. The page size, margins, and running heads come from `core.js`, which knows the trim size.
 - `src/epub.css` is the ePUB's stylesheet. `--ACCENT--` in it is replaced with the book's accent color.
 - `src/ui.js` is the editor: tabs, toolbar, visuals, sources and the source editor, the cover designer, preview, files, printing, and the ePUB (it draws the cover to a canvas and hands the core the font files).

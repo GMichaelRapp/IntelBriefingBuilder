@@ -79,6 +79,20 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
 #app details.help table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 #app details.help td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: top; }
 #app details.help td:first-child { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+#app details.compile { border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
+#app details.compile[open] { padding-bottom: 12px; }
+#app details.compile summary { cursor: pointer; font-weight: 600; }
+#app details.compile > * + * { margin-top: 8px; }
+#app .cmp-list { display: flex; flex-direction: column; max-height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 4px; }
+#app .cmp-list:empty { display: none; }
+#app .cmp-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; padding: 7px 10px; border-bottom: 1px solid var(--line); cursor: pointer; }
+#app .cmp-row:last-child { border-bottom: 0; }
+#app .cmp-row:hover { background: var(--soft); }
+#app .cmp-row input { margin: 3px 0 0; }
+#app .cmp-row .t { font-weight: 600; }
+#app .cmp-row .w { grid-column: 2; font-size: 12px; color: var(--muted); }
+#app .cmp-row .r { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+#app .cmp-row.used .t::after { content: ' \00B7  in this issue'; font-weight: 400; font-size: 12px; color: var(--muted); }
 #app .card { border: 1px solid var(--line); border-radius: 6px; background: var(--surface); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 #app .card .top { display: flex; align-items: center; gap: 8px; }
 #app .card .top .k { font-family: var(--mono); font-size: 12px; color: var(--muted); }
@@ -200,14 +214,15 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
 <body>
 <div id="app">
   <header class="bar">
-    <h1><span class="mk"></span>eBook Builder <button type="button" class="ver zh-ver" data-zh-about="news" title="Quick start, what’s new and about">v2.0.1</button></h1>
+    <h1><span class="mk"></span>eBook Builder <button type="button" class="ver zh-ver" data-zh-about="news" title="Quick start, what’s new and about">v2.1.0</button></h1>
     <span class="seg kind" role="radiogroup" aria-label="What you are making">
       <label><input type="radio" name="kind" id="kindBook" value="book" checked><span>eBook</span></label>
       <label><input type="radio" name="kind" id="kindPaper" value="paper"><span>White paper</span></label>
       <label><input type="radio" name="kind" id="kindBrief" value="brief"><span>Intelligence brief</span></label>
+      <label><input type="radio" name="kind" id="kindDigest" value="digest"><span>Sunday Digest</span></label>
     </span>
     <button type="button" class="btn primary" id="printBtn">Print or save as PDF</button>
-    <button type="button" class="btn primary" id="epubBtn" data-only="book">Save ePUB</button>
+    <button type="button" class="btn primary" id="epubBtn" data-only="book digest">Save ePUB</button>
     <button type="button" class="btn" id="saveBtn">Save project</button>
     <button type="button" class="btn" id="openBtn">Open project</button>
     <button type="button" class="btn quiet" id="newBtn">New paper</button>
@@ -254,6 +269,47 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
           <label class="check"><input type="checkbox" id="m-citeMarks" data-k="meta.citeMarks"> <span>Show each citation's source number in the text, linked to its entry under Sources. Notes are then marked *, †, ‡ so the two are not confused.</span></label>
           <h2>Look</h2>
           <div class="field"><label for="m-baccent">Accent color</label><input type="color" id="m-baccent" data-k="meta.accent"></div>
+          </div>
+
+          <div class="part" data-only="digest" hidden>
+          <h2>Front page</h2>
+          <div class="row">
+            <div class="field"><label for="d-name">Name</label><input type="text" id="d-name" data-k="digest.name" placeholder="The Sunday Digest"></div>
+            <div class="field"><label for="d-volume">Volume</label><input type="text" id="d-volume" data-k="digest.volume" placeholder="I"></div>
+            <div class="field"><label for="d-number">Issue number</label><input type="text" id="d-number" data-k="meta.number" placeholder="12"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label for="d-date">Date</label><input type="text" id="d-date" data-k="meta.date" placeholder="December 6, 2026"></div>
+            <div class="field"><label for="d-tagline">Line under the nameplate (optional)</label><input type="text" id="d-tagline" data-k="digest.tagline" placeholder="A motto, or what the digest is"></div>
+          </div>
+          <div class="field"><label for="d-intro">This week</label><textarea id="d-intro" data-k="digest.intro" class="code" rows="4" data-cite></textarea><p class="hint">What this week’s items have in common, in two or three sentences, or an honest “no common thread this week.” It prints on the front page beside “In this issue.” Notes and citations work here. Leave it empty and “In this issue” takes the whole width.</p></div>
+          <h2>Items</h2>
+          <div class="row">
+            <div class="field"><label for="d-what">First beat</label><input type="text" id="d-what" data-k="digest.what" placeholder="What happened"></div>
+            <div class="field"><label for="d-why">Second beat</label><input type="text" id="d-why" data-k="digest.why" placeholder="Why it matters"></div>
+            <div class="field"><label for="d-watch">Third beat</label><input type="text" id="d-watch" data-k="digest.watch" placeholder="Watch for"></div>
+          </div>
+          <p class="hint">Under Items, a line that starts with one of these and a colon prints as that beat, with its label in the section’s color. If you rename a beat here, use the new words in the items too.</p>
+          <div class="row">
+            <div class="field"><label for="d-cap">Word cap for an item (0 for none)</label><input type="number" id="d-cap" min="0" step="10" data-k="digest.cap"></div>
+          </div>
+          <label class="check"><input type="checkbox" id="d-watchList" data-k="digest.watchList"> <span>Gather every “Watch for” line into a watch list after the items, to check against later issues</span></label>
+          <label class="check"><input type="checkbox" id="d-citeMarks" data-k="meta.citeMarks"> <span>Show each citation’s source number in the text, linked to its entry under Sources. Notes are then marked *, †, ‡ so the two are not confused.</span></label>
+          <h2>Back page</h2>
+          <div class="field"><label for="d-sourcesNote">Note under “Sources”</label><textarea id="d-sourcesNote" data-k="meta.sourcesNote" rows="2"></textarea></div>
+          <div class="field"><label for="d-method">How you choose items (optional)</label><textarea id="d-method" data-k="digest.method" rows="3" placeholder="Every item has a primary or near-primary source, and carries its status under the headline."></textarea></div>
+          <div class="field"><label for="d-colophon">Colophon</label><textarea id="d-colophon" data-k="meta.colophon" rows="3" placeholder="Who publishes the digest, and the copyright line."></textarea></div>
+          <div class="row">
+            <div class="field"><label for="d-publisher">Publisher</label><input type="text" id="d-publisher" data-k="meta.publisher" placeholder="Publisher"></div>
+            <div class="field"><label for="d-site">Website</label><input type="text" id="d-site" data-k="meta.site" placeholder="example.net"></div>
+            <div class="field"><label for="d-issn">ISSN (optional)</label><input type="text" id="d-issn" data-k="digest.issn" placeholder="0000-0000"></div>
+          </div>
+          <div class="field"><label for="d-url">Link (optional)</label><input type="url" id="d-url" data-k="meta.url" placeholder="https://example.net"></div>
+          <h2>Look</h2>
+          <div class="row" style="align-items:end">
+            <div class="field"><label for="d-accent">Accent color</label><input type="color" id="d-accent" data-k="meta.accent"></div>
+          </div>
+          <p class="hint">The accent marks the front page’s labels and the source numbers on the Sources page. Each section takes the next of six colors (teal, bronze, indigo, rust, olive, slate); to choose one, put it after the section’s name: <code># Cyber {#4B4FA3}</code>.</p>
           </div>
 
           <div class="part" data-only="paper book">
@@ -412,6 +468,19 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
         </div>
 
         <div class="pane" data-pane="body" hidden>
+          <details class="compile" id="compileBox" data-only="digest" hidden>
+            <summary>Compile items from a source list</summary>
+            <p class="hint">Open a list file saved from the OSINT Citation Generator, or from WOPR’s <b>Export for OSINT Cites</b>. Tick the sources to run: each becomes an item with the source’s title as its headline, a status from its rating (B2 gives Probable), its three beats laid out, and the source cited. The sources join Sources.</p>
+            <div class="row" style="grid-template-columns:auto auto 1fr;align-items:center"><button type="button" class="btn" id="cmpOpen">Open a list file</button><button type="button" class="btn quiet" id="cmpHere">Use sources already here</button><span class="hint" id="cmpInfo"></span></div>
+            <input type="file" id="cmpPick" accept=".json,application/json" multiple hidden>
+            <div class="cmp-list" id="cmpList" role="group" aria-label="Sources to compile"></div>
+            <div class="row" id="cmpGo" hidden style="grid-template-columns:minmax(0,1fr) auto auto;align-items:end">
+              <div class="field"><label for="cmpSection">Into the section</label><input type="text" id="cmpSection" list="cmpSecs" placeholder="A section name, new or existing"><datalist id="cmpSecs"></datalist></div>
+              <button type="button" class="btn quiet" id="cmpAll">Tick all</button>
+              <button type="button" class="btn primary" id="cmpAdd">Add items</button>
+            </div>
+            <p class="filemsg" id="cmpMsg" role="status"></p>
+          </details>
           <div class="toolbar" data-for="body"></div>
           <textarea id="t-body" data-k="body" class="code big" spellcheck="true" data-cite aria-label="Body text"></textarea>
           <details class="help" open><summary id="helpTitle">How to write the body</summary><table id="helpTable"></table></details>
@@ -434,6 +503,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
           <p class="hint">Cite sources from your OSINT Citation Generator lists. In the generator, save your list to a file; open that file here. Each source gets a short key.</p>
           <p class="hint" data-only="paper">Write [@key] or [@key, p. 45] in the text: the first citation of a source prints in full in a footnote, later ones in short form.</p>
           <p class="hint" data-only="book" hidden>Write [@key] or [@key, p. 45] in the text: each chapter gives its first citation of a source in full, in a note, and later ones in short form. Click Edit on a source to correct it here; the notes follow.</p>
+          <p class="hint" data-only="digest" hidden>Write [@key] in an item where you use the source. A small source number prints there, linked to the source’s entry on the Sources page, and the item lists its sources, in short form, at its foot. Sources are numbered in order of first citation. To turn a list of sources into items, use <b>Compile items from a source list</b> under Items.</p>
           <p class="hint" data-only="brief" hidden>Write [@key] in a story where you use the source. A small source number prints there, linked to the source's entry in the numbered list on the last page; sources are numbered in order of first citation. [ORIGINAL STORY: @key] puts that label in front of its entry. You can turn the numbers off under Brief.</p>
           <div class="row" style="grid-template-columns:auto auto 1fr;align-items:center">
             <button type="button" class="btn" id="srcOpen">Open an OSINT list file</button>
@@ -480,6 +550,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
 <script type="text/plain" id="paper-css">/*PAPERCSS*/</script>
 <script type="text/plain" id="brief-css">/*BRIEFCSS*/</script>
 <script type="text/plain" id="book-css">/*BOOKCSS*/</script>
+<script type="text/plain" id="digest-css">/*DIGESTCSS*/</script>
 <script type="text/plain" id="epub-css">/*EPUBCSS*/</script>
 <script id="pagedjs">/*PAGED*/</script>
 <script id="osint">/*OSINT*/</script>
@@ -593,12 +664,12 @@ var ZH_ABOUT = (function () {
 ZH_ABOUT.init({
   key: 'ebb-about',
   name: 'eBook Builder',
-  version: '2.0.1',
-  date: '25 November 2026',
+  version: '2.1.0',
+  date: '3 December 2026',
   repo: 'https://github.com/gmichaelrapp/IntelBriefingBuilder',
-  tagline: 'Write an eBook, a white paper or an intelligence brief in light markup and get finished pages: a PDF laid out for print, and for books an ePUB for reading apps.',
+  tagline: 'Write an eBook, a white paper, an intelligence brief or a Sunday Digest in light markup and get finished pages: a PDF laid out for print, and for books and digests an ePUB for reading apps.',
   quick: [
-    ['Choose what you are making.', 'The switch at the top: **eBook**, **White paper** or **Intelligence brief**. All three share sources, notes, visuals and markup.'],
+    ['Choose what you are making.', 'The switch at the top: **eBook**, **White paper**, **Intelligence brief** or **Sunday Digest**. All four share sources, notes, visuals and markup.'],
     ['Fill in the details.', 'Title, authors and the rest on the first tab. The pages on the right update as you type.'],
     ['Write the text.', 'Under **Chapters** (or **Body**): `# Title` starts a chapter or section, `[@key, p. 45]` cites a source, `?>` makes a boxed aside, `!>` a pull quote.'],
     ['Add your sources.', 'Under **Sources**, open an OSINT Citation Generator list file or add sources here with **New OSINT source**. Each has an Edit button with the generator’s fields and checks.'],
@@ -606,6 +677,10 @@ ZH_ABOUT.init({
   ],
   quickMore: 'Your work is kept in this browser between visits, but a saved project file is the copy to trust.',
   news: [
+    { v: '2.1.0', date: '3 December 2026', items: [
+      '**Sunday Digest.** A fourth choice at the top: a weekly issue of numbered items in sections, each told in three beats (what happened, why it matters, watch for) with its status under the headline and its sources at its foot.',
+      '**Compile items from a source list.** Open a list from the OSINT Citation Generator or WOPR, tick the sources, and each becomes an item, with its status taken from the source’s rating.',
+      'A watch list gathers every “Watch for” line. The PDF has a front page with “This week” and “In this issue”; the ePUB passes EPUBCheck, with a cover that lists the headlines.'] },
     { v: '2.0.1', date: '25 November 2026', items: [
       '**About this tool.** Press the version number beside the name for a quick start, what’s new, and where the tool comes from.',
       'Published by Zero History, and now also at [zerohistory.net/tools/ebook](https://zerohistory.net/tools/ebook/). The GitHub Pages address keeps working.'] },
@@ -613,12 +688,10 @@ ZH_ABOUT.init({
       '**eBooks:** cover, title and copyright pages, contents, parts and chapters, notes, and running heads, in four page sizes and two typefaces.',
       '**Save ePUB:** an EPUB 3 package that passes EPUBCheck, with pop-up notes and embedded fonts.',
       '**Cover designer:** five layouts, saved as an image too.',
-      '**Edit sources here:** every source has the Citation Generator’s fields, preview and checks, and edits go back out as a list file.'] },
-    { v: '1.3', date: 'October 2026', items: [
-      '**Several authors**, each with a biography, listed on the cover and in a Chicago-style “Cite as” line.'] }
+      '**Edit sources here:** every source has the Citation Generator’s fields, preview and checks, and edits go back out as a list file.'] }
   ],
   about: [
-    'Version 2 of the White Paper Builder. White papers have a cover, contents, an executive summary, numbered sections with footnotes, appendices and an “About this paper” page; intelligence briefs have a full-bleed cover, numbered stories with “So, why does this matter?” boxes, and a Sources page.',
+    'Version 2 of the White Paper Builder. White papers have a cover, contents, an executive summary, numbered sections with footnotes, appendices and an “About this paper” page; intelligence briefs have a full-bleed cover, numbered stories with “So, why does this matter?” boxes, and a Sources page; Sunday Digests have a front page, three-beat items in colored sections, a watch list, and a Sources page.',
     'Pages are laid out with Paged.js, and the fonts are built in, so the PDF looks the same on every computer. Made by G. Michael Rapp.'
   ],
   privacy: 'The tool runs entirely in your browser and nothing is sent anywhere. Your project is kept on this device until you save it as a file.',

@@ -255,5 +255,65 @@ eq(WP.newOsintSource(st, imp.sources).key, 'doe-drones-2', 'sources: a new sourc
 const lf = JSON.parse(WP.osintListFile(imp.sources.concat([{ key: 'typed', kind: 'typed', full: 'X' }]), 'Mine'));
 eq(lf.app + ':' + lf.sources.length + ':' + WP.importOsintList(JSON.stringify(lf), []).sources.length, 'OSINT Citation Generator:2:2', 'sources: OSINT sources save as a list file the generator and this page can open');
 
+// ---- 9. The Sunday Digest ----
+const wlist = JSON.stringify({ app: 'OSINT Citation Generator', format: 2, sources: [
+  { id: 'w1', fields: { type: 'news', authors: 'Jane Doe', title: 'Tankers Change Flags', location: 'Example Review', date: '2026-11-30', url: 'https://example.com/a', rating: 'B2' } },
+  { id: 'w2', fields: { type: 'social', authors: 'Example Ministry', title: 'Statement on the Exercise', location: 'X', date: '2026-12-02', url: 'https://example.net/1', rating: 'B4' } },
+  { id: 'w3', fields: { type: 'web', authors: 'Sam Roe', title: 'Routers {for rent}', location: 'Example Blog', date: '2026', url: 'https://example.org/r' } }] });
+const wimp = WP.importOsintList(wlist, []);
+eq(WP.statusFromRating('B2') + ',' + WP.statusFromRating('a1') + ',' + WP.statusFromRating('') + ',' + WP.statusFromRating('Z9'), 'Probable,Confirmed,,', 'digest: a source rating gives the item a status from its credibility grade');
+const stub1 = WP.digestStub(wimp.sources[0]), stub2 = WP.digestStub(wimp.sources[1]), stub3 = WP.digestStub(wimp.sources[2]);
+eq(stub1.split('\n')[0] + ' | ' + stub1.split('\n')[2], '## Tankers Change Flags {Probable} | What happened: [Two or three sentences: what Example Review reported on November 30, 2026.] [@doe-tankers]', 'digest: a compiled item has the title, status, outlet, a readable date, and the citation');
+eq(/what Example Ministry posted on December 2, 2026/.test(stub2) && /^## Routers for rent \{\[Status\]\}/.test(stub3) && /reported in 2026/.test(stub3), true, 'digest: a post names its account; braces leave the title; no rating leaves a status to fill in');
+eq(WP.digestStub(wimp.sources[0], { what: 'Story', why: 'Stakes', watch: 'Next' }).split('\n').slice(2).map((l) => l.split(':')[0]).join(','), 'Story,Stakes,Next', 'digest: compiled items use the beat labels set under Issue');
+let dbody = WP.addToSection('', 'Defense', 'A');
+dbody = WP.addToSection(dbody, 'Cyber {#123456}', 'B');
+dbody = WP.addToSection(dbody, 'defense', 'C');
+eq(dbody, '# Defense\n\nA\n\nC\n\n# Cyber {#123456}\n\nB\n', 'digest: items go at the end of their section, found by name, or in a new section');
+eq(WP.addToSection('# A\n\nx', '', 'y'), '# A\n\nx\n\ny\n', 'digest: with no section named, items go at the end');
+eq(WP.digestSections(dbody).join(','), 'Defense,Cyber', 'digest: the section names, in order');
+eq(WP.keysInList(wlist, wimp.sources).join(','), wimp.sources.map((s) => s.key).join(','), 'digest: a list file opened again finds the sources already here');
+
+function digest(body, over, dover) {
+  const d = WP.defaults();
+  Object.assign(d.meta, { kind: 'digest', number: '12', date: 'December 6, 2026', publisher: 'Zero History', site: 'zerohistory.net', colophon: 'Colophon text.' }, over || {});
+  Object.assign(d.digest, { name: 'The Sunday Digest', volume: 'I', tagline: 'Nothing has zero history.', intro: 'This week [@roe-routers].', method: 'How we choose.', issn: '1234-5678' }, dover || {});
+  d.sources = wimp.sources; d.body = body;
+  return d;
+}
+const dsample = '# Defense\n\n## Tankers change flags {Probable}\n\nWhat happened: Twelve tankers re-flagged [@doe-tankers].\nWhy it matters: Flags buy time.\nWatch for: A registry suspends them.\n\n## A ministry statement {Doubtful}\nWhat happened: It said so [@example-statement; @doe-tankers].^[Only a note.]\n**Why it matters:** Tracks disagree.\n\n# Cyber {#4B4FA3}\n\n## Routers for rent {Possible}\n\nWhat happened: Routers [@roe-routers].\nWhy it matters: Looks like customers.\nWatch for: A takedown.\n\n# Thread we track\n\nPlain text.';
+r = WP.render(digest(dsample));
+eq(/class="dg"/.test(r.html) && /<h1 class="dg-flag"[^>]*>The Sunday Digest<\/h1>/.test(r.html) && /Vol\. I · No\. 12/.test(r.html), true, 'digest: its own front page, with the nameplate and issue line');
+eq((r.html.match(/<article class="dg-item" id="item-\d"/g) || []).length + ':' + r.stats.items + ':' + r.stats.sections, '3:3:3', 'digest: items numbered across the issue; a section with no items still counts as a section');
+eq((r.html.match(/<p class="beat b-(what|why|watch)">/g) || []).map((x) => x.match(/b-(\w+)/)[1]).join(','), 'what,why,watch,what,why,what,why,watch', 'digest: beat lines become beats, on consecutive lines or apart, with or without bold');
+eq(/<p class="dg-status"><span>Probable<\/span><\/p>/.test(r.html), true, 'digest: the status prints under the headline');
+eq(/id="sec-2" style="--sc:#4B4FA3"/.test(r.html) && /id="sec-1" style="--sc:#1F6F6A"/.test(r.html), true, 'digest: sections take colors in turn, or the one their heading names');
+eq(/This week<sup class="src-call"><a href="#src-1">1<\/a><\/sup>/.test(r.html) && /re-flagged<sup class="src-call"><a href="#src-2">2<\/a><\/sup>/.test(r.html), true, 'digest: "This week" is cited first; numbers follow the order of first citation');
+const isrc = (r.html.match(/<p class="dg-isrc">[\s\S]*?<\/p>/g) || []).map(strip);
+eq(isrc[1], 'Sources 3 Example Ministry, “Statement on the Exercise.” · 2 Doe, “Tankers Change Flags.”', 'digest: an item lists its sources at its foot, numbered, in short form');
+eq((r.html.match(/<ol class="dg-wl">[\s\S]*?<\/ol>/) || [''])[0].split('<li').length - 1, 2, 'digest: the watch list gathers each item\'s Watch for line');
+eq(notesOf(r.html)[0], '* Only a note.', 'digest: notes are marked with symbols beside source numbers');
+eq((r.html.match(/<li id="src-\d"/g) || []).length + ':' + /ISSN 1234-5678/.test(r.html) + ':' + /How we choose items/.test(r.html), '3:true:true', 'digest: the sources page and the colophon, with the ISSN');
+eq(r.problems.some((p) => /Item 02 has no “Watch for” line/.test(p.msg)) && !r.problems.some((p) => /Item 01/.test(p.msg)), true, 'digest checks: a missing beat is noted, a complete item is not');
+eq(/@bottom-left\{content:"The Sunday Digest · No\. 12 · December 6, 2026"/.test(r.vars) && /--wp-accent:#1C3FAA/.test(r.vars), true, 'digest: footer reads name, number and date; blue accent by default');
+const dchk = WP.render(digest('# A\n\n## [Headline] {[Status]}\n\nWhat happened: [Guidance.] One two three four five six.\nWhy it matters: x\nWatch for: y', {}, { cap: 5, name: '' })).problems.map((p) => p.msg).join('|');
+eq(/no name/.test(dchk) && /has no status yet/.test(dchk) && /cites no source/.test(dchk) && /runs to \d+ words; the cap/.test(dchk) && /template guidance/.test(dchk), true, 'digest checks: name, status, citation, word cap, and leftover guidance');
+const dlab = WP.render(digest('## One {Confirmed}\n\nStory: a [@doe-tankers].\nNext: b.', {}, { what: 'Story', watch: 'Next' }));
+eq(/<span class="bl">Story<\/span> a/.test(dlab.html) && /<span class="bl">Next<\/span> b\./.test(dlab.html), true, 'digest: renamed beat labels are recognized');
+eq(WP.parseProject(WP.projectFile(digest(dsample))).doc.digest.name + ':' + WP.normalize({ digest: { cap: '120' } }).digest.cap, 'The Sunday Digest:120', 'project file: a digest reopens with its settings');
+// The digest's ePUB.
+const def = WP.epubFiles(digest(dsample), { now: new Date('2026-12-06T12:00:00Z') });
+const dfile = (n) => td.decode(def.files.find((f) => f.name === n).data);
+eq(['EPUB/text/week.xhtml', 'EPUB/text/s01.xhtml', 'EPUB/text/s02.xhtml', 'EPUB/text/s03.xhtml', 'EPUB/text/watch.xhtml', 'EPUB/text/sources.xhtml'].every((n) => def.files.some((f) => f.name === n)), true, 'digest epub: front page, one file per section, the watch list and the sources');
+eq(/href="s01\.xhtml#item-1"/.test(dfile('EPUB/text/week.xhtml')) && /href="sources\.xhtml#src-2"/.test(dfile('EPUB/text/s01.xhtml')) && /<li id="src-2">/.test(dfile('EPUB/text/sources.xhtml')), true, 'digest epub: contents and source numbers link across files');
+eq(/style="border-left-color:#4B4FA3"/.test(dfile('EPUB/text/s02.xhtml')) && /class="face-plex para-block digest"/.test(dfile('EPUB/text/s01.xhtml')), true, 'digest epub: section colors written on the elements; set in Plex');
+eq(/id="fn-sec-1-1"/.test(dfile('EPUB/text/s01.xhtml')) && /<aside epub:type="footnote"/.test(dfile('EPUB/text/s01.xhtml')), true, 'digest epub: notes as pop-ups at the end of their section');
+const dopf = dfile('EPUB/package.opf');
+eq(/<dc:title id="title">The Sunday Digest<\/dc:title>/.test(dopf) && /belongs-to-collection" id="series">The Sunday Digest</.test(dopf) && /group-position">12</.test(dopf) && /urn:issn:1234-5678/.test(dopf) && /<dc:subject>Cyber<\/dc:subject>/.test(dopf) && /In this issue: Tankers change flags; A ministry statement; Routers for rent\./.test(dopf), true, 'digest epub: title, series and issue number, ISSN, subjects, and a description listing the headlines');
+eq(def.files.filter((f) => /\.(xhtml|opf|ncx|xml)$/.test(f.name)).every((f) => wellFormed(td.decode(f.data))), true, 'digest epub: every XHTML and XML file is well formed');
+const dcv = WP.coverSvg(digest(dsample), { standalone: true });
+eq(/^<svg [^>]*width="1600" height="2400"/.test(dcv) && />Tankers change flags</.test(dcv) && />PROBABLE</.test(dcv), true, 'digest: the cover lists the headlines with their statuses');
+eq(WP.coverSize(digest('')).h + ':' + WP.coverBg(digest('')) + ':' + WP.coverFamilies(digest('')).join(','), '2400:#F4F2EC:Garamond Display,Garamond Body,Plex Mono', 'digest: the cover\'s size, paper, and faces');
+
 console.log(failed ? `\n${failed} failed, ${passed} passed` : `All ${passed} checks passed.`);
 process.exit(failed ? 1 : 0);
