@@ -3,10 +3,10 @@
   function $(id) { return document.getElementById(id); }
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   WP.useCiter(OSINT);
-  var PAPER_CSS = $('paper-css').textContent, BRIEF_CSS = $('brief-css').textContent, BOOK_CSS = $('book-css').textContent, EPUB_CSS = $('epub-css').textContent;
+  var PAPER_CSS = $('paper-css').textContent, BRIEF_CSS = $('brief-css').textContent, BOOK_CSS = $('book-css').textContent, DIGEST_CSS = $('digest-css').textContent, EPUB_CSS = $('epub-css').textContent;
   // Kept apart from the White Paper and Intel Briefing builders, which may share this site's storage.
   var K_DOC = 'ebb-doc-v1', K_THEME = 'ebb-theme-v1', K_TAB = 'ebb-tab-v1';
-  var ACCENTS = { paper: WP.PAPER_ACCENT, brief: WP.BRIEF_ACCENT, book: WP.BOOK_ACCENT };
+  var ACCENTS = { paper: WP.PAPER_ACCENT, brief: WP.BRIEF_ACCENT, book: WP.BOOK_ACCENT, digest: WP.DIGEST_ACCENT };
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     var b = new Uint8Array(16); (window.crypto || {}).getRandomValues ? crypto.getRandomValues(b) : b.forEach(function (x, i) { b[i] = Math.floor(Math.random() * 256); });
@@ -129,7 +129,40 @@
     d.back.include = false;
     return d;
   }
-  function starterOf(kind) { return kind === 'brief' ? briefStarter() : kind === 'book' ? bookStarter() : starter(); }
+  // A new Sunday Digest: three sections of three-beat items, each with its status under the
+  // headline, and a section with no items, for a running thread, at the end.
+  function nextSunday() { var d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return WP.MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); }
+  function digestStarter() {
+    var d = WP.defaults(), y = new Date().getFullYear();
+    Object.assign(d.meta, { kind: 'digest', number: '1', date: nextSunday(), accent: WP.DIGEST_ACCENT, paper: 'white', publisher: '[Publisher]', site: '[Website]',
+      colophon: '[Colophon: who publishes the digest, and the copyright line. For example: The Sunday Digest is published each week by [Publisher]. Copyright ' + y + '.]' });
+    Object.assign(d.digest, { name: 'The Sunday Digest', volume: 'I', tagline: '[A line under the nameplate: a motto, or what the digest is]',
+      intro: '[This week: what the items have in common, in two or three sentences, or an honest \u201Cno common thread this week, but three things worth your attention.\u201D Do not summarize what follows.]',
+      method: '[How you choose items. For example: every item has a primary or near-primary source, and carries its status under the headline. Each \u201CWatch for\u201D line is a claim we expect to be checked against.]' });
+    d.body = [
+      '# Geopolitics', '',
+      '## [Declarative headline: say the thing, don\u2019t tease it] {[Confirmed]}', '',
+      'What happened: [Two or three sentences, from a primary or near-primary source. Cite it where you use it, as Sources explains: a small number prints here, and the source is listed at the item\u2019s foot and on the Sources page.]',
+      'Why it matters: [A mechanism, not an adjective. \u201CRaises tensions\u201D is not a mechanism. Who now has an incentive they lacked last week, and to do what?]',
+      'Watch for: [One line you could be proven wrong on: a decision, a filing, a deployment, or a date. The watch list at the end gathers these.]', '',
+      '# Security', '',
+      '## [Second headline] {[Single source]}', '',
+      'What happened: [The status goes in braces after the headline: Confirmed, Single source, Claimed by party, or the credibility grade from the source\u2019s rating.]',
+      'Why it matters: [Why it matters.]',
+      'Watch for: [What to watch for.]', '',
+      '# Cyber', '',
+      '## [Third headline] {[Claimed by party]}', '',
+      'What happened: [If the only source is a vendor\u2019s research blog, say so in the status.]',
+      'Why it matters: [Why it matters.]',
+      'Watch for: [What to watch for.]', '',
+      '# Thread we\u2019re tracking', '',
+      '[A section with no ## items prints as plain text: 100 to 150 words on what is new in a story you follow, and what it changes. Delete it if you do not want one.]'
+    ].join('\n');
+    d.visuals = [];
+    d.back.include = false;
+    return d;
+  }
+  function starterOf(kind) { return kind === 'brief' ? briefStarter() : kind === 'book' ? bookStarter() : kind === 'digest' ? digestStarter() : starter(); }
 
   // ------------------------------------------------------------------ state
   var doc = null, saveTimer = null, renderTimer = null, rendering = false, renderAgain = false, lastTarget = null, statusTimer = null;
@@ -166,7 +199,7 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (el) {
     el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' || el.type === 'color' ? 'change' : 'input', function () {
-      put(el.getAttribute('data-k'), el.type === 'checkbox' ? el.checked : el.type === 'range' ? +el.value : el.value);
+      put(el.getAttribute('data-k'), el.type === 'checkbox' ? el.checked : el.type === 'range' || el.type === 'number' ? (el.value === '' ? 0 : +el.value) : el.value);
       // Duplicate fields (the same value under two kinds) stay in step.
       Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + el.getAttribute('data-k') + '"]'), function (o) { if (o !== el && o.type !== 'checkbox') o.value = el.value; });
       if (/^book\.cover\.|^meta\.(title|subtitle|publisher|accent|coverImage)$|^book\.trim$/.test(el.getAttribute('data-k'))) paintCover();
@@ -223,6 +256,22 @@
     ['Visual', function (ta) { var ids = doc.visuals.map(function (v) { return v.id; }); lineStart(ta, '[[', ids[0] || 'name'); insert(ta, '', ']]'); }, 'Place a chart, table, or image'],
     ['Page break', function (ta) { lineStart(ta, '---', ''); insert(ta, '\n\n', ''); }, 'Start a new page']
   ];
+  function beatTool(k) { return function (ta) { lineStart(ta, (WP.normalize(doc).digest[k] || '') + ': ', ''); }; }
+  var DIGEST_TOOLS = [
+    ['Section', function (ta) { lineStart(ta, '# ', 'Section name'); }, '# starts a section: Geopolitics, Security, Cyber'],
+    ['Item', function (ta) { var D = WP.normalize(doc).digest; lineStart(ta, '## ', 'Headline'); insert(ta, '', ' {Status}\n\n' + D.what + ': \n' + D.why + ': \n' + D.watch + ': '); }, '## starts a numbered item, with its status in braces and its three beats'],
+    ['What happened', beatTool('what'), 'The first beat'],
+    ['Why it matters', beatTool('why'), 'The second beat'],
+    ['Watch for', beatTool('watch'), 'The third beat: it also goes on the watch list'],
+    ['Cite', function (ta) { lastTarget = ta; showTab('sources'); setStatus('Pick a source and click Cite. It goes where your cursor was.'); }, 'Cite a source: its number prints here, and it is listed at the item\u2019s foot and on the Sources page'],
+    ['Note', function (ta) { insert(ta, '^[', ']', 'note text'); }, 'A footnote at the cursor'],
+    ['Bold', function (ta) { insert(ta, '**', '**', 'bold text'); }, 'Bold: **text**'],
+    ['Italic', function (ta) { insert(ta, '*', '*', 'italic text'); }, 'Italic: *text*'],
+    ['Quote', function (ta) { lineStart(ta, '> ', 'Quoted text'); }, 'A quotation, indented'],
+    ['List', function (ta) { lineStart(ta, '- ', 'Item'); }, 'A bulleted list'],
+    ['Visual', function (ta) { var ids = doc.visuals.map(function (v) { return v.id; }); lineStart(ta, '[[', ids[0] || 'name'); insert(ta, '', ']]'); }, 'Place a chart, table, or image'],
+    ['Page break', function (ta) { lineStart(ta, '---', ''); insert(ta, '\n\n', ''); }, 'Start a new page in the PDF']
+  ];
   var TOOLS = [
     ['Section', function (ta) { lineStart(ta, '# ', 'Section title'); }, '# starts a numbered section, on a new page'],
     ['Subsection', function (ta) { lineStart(ta, '## ', 'Subsection title'); }, '## starts a numbered subsection'],
@@ -259,7 +308,7 @@
   Array.prototype.forEach.call(document.querySelectorAll('.toolbar'), function (bar) {
     var ta = $('t-' + bar.getAttribute('data-for'));
     bar.textContent = '';
-    (kind === 'brief' ? BRIEF_TOOLS : kind === 'book' ? BOOK_TOOLS : TOOLS).forEach(function (t) {
+    (kind === 'brief' ? BRIEF_TOOLS : kind === 'book' ? BOOK_TOOLS : kind === 'digest' ? DIGEST_TOOLS : TOOLS).forEach(function (t) {
       var b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = t[0]; b.title = t[2];
       b.addEventListener('mousedown', function (e) { e.preventDefault(); });
       b.addEventListener('click', function () { t[1](ta); });
@@ -322,30 +371,46 @@
     ['[[name]]', 'Places the chart, table, or image with that name from Visuals.'],
     ['---', 'Starts a new page in the PDF. The ePUB ignores it.']
   ];
+  var DIGEST_HELP = [
+    ['# Name', 'A section: Geopolitics, Security, Cyber. It prints as a colored plate, and its items are listed under it in "In this issue". # Cyber {#4B4FA3} chooses its color.'],
+    ['## Headline {Status}', 'A numbered item: 01, 02, 03, across the whole issue. The status in braces prints under the headline: Confirmed, Single source, Claimed by party.'],
+    ['What happened: text', 'The first beat. A line starting with a beat\'s label and a colon prints as that beat; the labels are set under Issue.'],
+    ['Why it matters: text', 'The second beat: a mechanism, not an adjective.'],
+    ['Watch for: text', 'The third beat. Every one is gathered into the watch list after the items.'],
+    ['(blank line)', 'Starts a new paragraph. Beats can sit on lines one after another.'],
+    ['[@key]', 'Prints the source\'s number in the text, linked to its entry on the Sources page. The item lists its sources, in short form, at its foot.'],
+    ['^[note text]', 'A footnote, marked *, \u2020, \u2021 so it is not confused with source numbers.'],
+    ['*italic*  **bold**', 'Italic and bold. [text](https://...) makes a link.'],
+    ['> text', 'A quotation, indented.'],
+    ['- item  /  1. item', 'Bulleted and numbered lists.'],
+    ['[[name]]', 'Places the chart, table, or image with that name from Visuals.'],
+    ['---', 'Starts a new page in the PDF. The ePUB ignores it.']
+  ];
   function paintHelp(kind) {
-    $('helpTitle').textContent = kind === 'brief' ? 'How to write the stories' : kind === 'book' ? 'How to write the chapters' : 'How to write the body';
-    $('helpTable').innerHTML = (kind === 'brief' ? BRIEF_HELP : kind === 'book' ? BOOK_HELP : HELP).map(function (h) { return '<tr><td>' + esc(h[0]) + '</td><td>' + esc(h[1]) + '</td></tr>'; }).join('');
+    $('helpTitle').textContent = kind === 'brief' ? 'How to write the stories' : kind === 'book' ? 'How to write the chapters' : kind === 'digest' ? 'How to write the items' : 'How to write the body';
+    $('helpTable').innerHTML = (kind === 'brief' ? BRIEF_HELP : kind === 'book' ? BOOK_HELP : kind === 'digest' ? DIGEST_HELP : HELP).map(function (h) { return '<tr><td>' + esc(h[0]) + '</td><td>' + esc(h[1]) + '</td></tr>'; }).join('');
   }
 
   // ------------------------------------------------------------------ white paper or brief
   var shownKind = null;
-  var NAMES = { paper: 'paper', brief: 'brief', book: 'book' };
+  var NAMES = { paper: 'paper', brief: 'brief', book: 'book', digest: 'digest' };
   function applyKind() {
     var k = NAMES[doc.meta.kind] || 'paper';
-    $({ paper: 'kindPaper', brief: 'kindBrief', book: 'kindBook' }[k]).checked = true;
+    $({ paper: 'kindPaper', brief: 'kindBrief', book: 'kindBook', digest: 'kindDigest' }[k]).checked = true;
     Array.prototype.forEach.call(document.querySelectorAll('[data-only]'), function (el) { el.hidden = el.getAttribute('data-only').split(' ').indexOf(k) === -1; });
     var tabs = $('tabs');
-    tabs.querySelector('[data-tab="paper"]').textContent = { paper: 'Paper', brief: 'Brief', book: 'Book' }[k];
-    tabs.querySelector('[data-tab="body"]').textContent = { paper: 'Body', brief: 'Stories', book: 'Chapters' }[k];
+    tabs.querySelector('[data-tab="paper"]').textContent = { paper: 'Paper', brief: 'Brief', book: 'Book', digest: 'Issue' }[k];
+    tabs.querySelector('[data-tab="body"]').textContent = { paper: 'Body', brief: 'Stories', book: 'Chapters', digest: 'Items' }[k];
     tabs.querySelector('[data-tab="appendix"]').textContent = k === 'book' ? 'Back matter' : 'Appendix';
-    $('t-body').setAttribute('aria-label', { paper: 'Body text', brief: 'Stories', book: 'Chapters' }[k]);
+    $('t-body').setAttribute('aria-label', { paper: 'Body text', brief: 'Stories', book: 'Chapters', digest: 'Items' }[k]);
     $('t-appendix').setAttribute('aria-label', k === 'book' ? 'Back matter' : 'Appendix text');
-    if (!newArmed) $('newBtn').textContent = 'New ' + k;
+    if (!newArmed) $('newBtn').textContent = 'New ' + KIND_WORD[k];
     if (shownKind !== k) { shownKind = k; buildToolbars(k); paintHelp(k); }
     var cur = document.querySelector('#tabs [aria-selected="true"]');
     if (cur && cur.hidden) showTab('paper');
   }
-  ['kindPaper', 'kindBrief', 'kindBook'].forEach(function (id) {
+  var KIND_WORD = { paper: 'paper', brief: 'brief', book: 'book', digest: 'issue' };
+  ['kindPaper', 'kindBrief', 'kindBook', 'kindDigest'].forEach(function (id) {
     $(id).addEventListener('change', function () {
       var k = $(id).value, from = doc.meta.kind;
       if (!$(id).checked || from === k) return;
@@ -362,15 +427,16 @@
           Object.keys(next.back).forEach(function (f) { if (doc.back[f] === '' || f === 'include') doc.back[f] = next.back[f]; });
         }
         if (k === 'book') Object.keys(next.book).forEach(function (f) { if (f !== 'cover' && doc.book[f] === '') doc.book[f] = next.book[f]; });
+        if (k === 'digest') Object.keys(next.digest).forEach(function (f) { if (doc.digest[f] === '') doc.digest[f] = next.digest[f]; });
         if (!doc.authors.length && next.authors.length) doc.authors = next.authors;
-        if (k === 'brief' && doc.authors.length === 1 && doc.authors[0].name === fresh.authors[0].name) doc.authors = [];
+        if ((k === 'brief' || k === 'digest') && doc.authors.length === 1 && fresh.authors.length && doc.authors[0].name === fresh.authors[0].name) doc.authors = [];
       }
       if (k === 'book' && !doc.book.bookId) doc.book.bookId = uuid();
       var was = String(doc.meta.accent || '').toUpperCase();
       if (was === String(ACCENTS[from]).toUpperCase() || !/^#[0-9A-F]{6}$/.test(was)) doc.meta.accent = ACCENTS[k];
       doc.meta.kind = k;
       fillFields(); changed(true);
-      setStatus({ paper: 'Now building a white paper.', brief: 'Now building an intelligence brief.', book: 'Now building an eBook.' }[k]);
+      setStatus({ paper: 'Now building a white paper.', brief: 'Now building an intelligence brief.', book: 'Now building an eBook.', digest: 'Now building a Sunday Digest.' }[k]);
     });
   });
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -444,7 +510,7 @@
         setTimeout(function () {
           try {
             var c = document.createElement('canvas'); c.width = size.w; c.height = size.h;
-            var g = c.getContext('2d'); g.fillStyle = doc.book.cover.bg; g.fillRect(0, 0, size.w, size.h); g.drawImage(img, 0, 0, size.w, size.h);
+            var g = c.getContext('2d'); g.fillStyle = WP.coverBg(doc); g.fillRect(0, 0, size.w, size.h); g.drawImage(img, 0, 0, size.w, size.h);
             c.toBlob(function (b) { if (!b) { resolve(null); return; } b.arrayBuffer().then(function (buf) { resolve(new Uint8Array(buf)); }, function () { resolve(null); }); }, 'image/jpeg', 0.9);
           } catch (e) { resolve(null); }
         }, 150);
@@ -617,6 +683,7 @@
         var re = new RegExp('@' + s.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.:-]*\\w)', 'g');
         ['body', 'appendix'].forEach(function (k) { doc[k] = doc[k].replace(re, '@' + nk); });
         ['lead', 'findings', 'recommendations'].forEach(function (k) { doc.summary[k] = doc.summary[k].replace(re, '@' + nk); });
+        doc.digest.intro = String(doc.digest.intro || '').replace(re, '@' + nk);
         doc.visuals.forEach(function (v) { ['title', 'subtitle', 'source', 'note', 'data'].forEach(function (k) { v[k] = String(v[k] || '').replace(re, '@' + nk); }); });
         doc.authors.forEach(function (a) { a.bio = a.bio.replace(re, '@' + nk); });
         s.key = nk; fillFields(); changed();
@@ -758,7 +825,7 @@
   $('srcExport').addEventListener('click', function () {
     var n = doc.sources.filter(function (x) { return x.kind === 'osint'; }).length;
     if (!n) { srcSay('There are no OSINT sources to save. Sources added by hand have no fields to save.', true); return; }
-    var title = String(doc.meta.title || doc.meta.briefName || 'sources').replace(/[\[\]]/g, '');
+    var title = String(doc.meta.kind === 'digest' ? (doc.digest.name || 'digest') + ' ' + doc.meta.number : doc.meta.title || doc.meta.briefName || 'sources').replace(/[\[\]]/g, '');
     var name = 'sources-' + (WP.slug(title).slice(0, 50) || 'list') + '.json';
     giveFile(name, WP.osintListFile(doc.sources, title)).then(function (ok) { srcSay(ok ? 'Saved ' + n + ' source' + (n === 1 ? '' : 's') + ' to ' + name + '.' : 'The file could not be saved from this view.', !ok); });
   });
@@ -788,6 +855,83 @@
     renderSources(); changed(); srcSay('Added @' + k + '.');
   });
 
+  // ------------------------------------------------------------------ compiling a digest from a source list
+  // Open a list file (from the OSINT Citation Generator, or WOPR's export), tick the sources
+  // to run, and each becomes an item: headline, status from its rating, three beats, citation.
+  var cmpKeys = [];
+  function cmpSay(msg, bad) { var e = $('cmpMsg'); e.textContent = msg; e.className = 'filemsg' + (bad ? ' bad' : ''); }
+  function sourceByKey(k) { for (var i = 0; i < doc.sources.length; i++) if (doc.sources[i].key === k) return doc.sources[i]; return null; }
+  function citedHere() {
+    var t = doc.body + '\n' + doc.digest.intro, out = {};
+    doc.sources.forEach(function (s) { if (new RegExp('@' + s.key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\w.:-]*\\w)').test(t)) out[s.key] = 1; });
+    return out;
+  }
+  function renderCompile(keys) {
+    cmpKeys = keys.filter(function (k) { return sourceByKey(k); });
+    var box = $('cmpList'), used = citedHere(), secs = WP.digestSections(doc.body);
+    box.textContent = '';
+    cmpKeys.forEach(function (k) {
+      var s = sourceByKey(k), st = s.kind === 'osint' ? s.st : null;
+      var row = document.createElement('label'); row.className = 'cmp-row' + (used[k] ? ' used' : '');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.value = k; cb.checked = !used[k];
+      var t = document.createElement('span'); t.className = 't'; t.textContent = st ? (st.title || st.transTitle || '(no title)') : WP.sourceLabel(s);
+      var r = document.createElement('span'); r.className = 'r';
+      var status = st ? WP.statusFromRating(st.rating) : '';
+      r.textContent = st && st.rating ? st.rating + (status ? ' · ' + status : '') : '';
+      var w = document.createElement('span'); w.className = 'w';
+      w.textContent = st ? [st.location || st.publisher || String(st.authors || '').split('\n')[0], st.date].filter(Boolean).join(' · ') : '@' + k;
+      row.appendChild(cb); row.appendChild(t); row.appendChild(r); row.appendChild(w);
+      box.appendChild(row);
+    });
+    $('cmpGo').hidden = !cmpKeys.length;
+    $('cmpAll').textContent = 'Tick all';
+    $('cmpSecs').innerHTML = secs.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+    $('cmpInfo').textContent = cmpKeys.length ? cmpKeys.length + (cmpKeys.length === 1 ? ' source' : ' sources') + ', ' + cmpKeys.filter(function (k) { return used[k]; }).length + ' already in this issue' : '';
+  }
+  $('cmpOpen').addEventListener('click', function () { $('cmpPick').click(); });
+  $('cmpPick').addEventListener('change', function () {
+    var files = Array.prototype.slice.call($('cmpPick').files), left = files.length, keys = [], msgs = [], bad = false;
+    files.forEach(function (f) {
+      var rd = new FileReader();
+      rd.onload = function () {
+        var text = String(rd.result), res = WP.importOsintList(text, doc.sources);
+        if (res.error) { bad = true; msgs.push(f.name + ': ' + res.error); }
+        else {
+          doc.sources = doc.sources.concat(res.sources);
+          WP.keysInList(text, doc.sources).forEach(function (k) { if (keys.indexOf(k) === -1) keys.push(k); });
+          msgs.push(f.name + ': ' + res.sources.length + ' new source' + (res.sources.length === 1 ? '' : 's') + (res.skipped ? ', ' + res.skipped + ' already here' : '') + '.');
+        }
+        if (--left === 0) {
+          $('cmpPick').value = ''; renderSources(); changed(); renderCompile(keys);
+          cmpSay(msgs.join(' ') + (keys.length ? ' Untick any you will not run, choose a section, and click Add items.' : ''), bad && !keys.length);
+        }
+      };
+      rd.readAsText(f);
+    });
+  });
+  $('cmpHere').addEventListener('click', function () {
+    if (!doc.sources.length) { renderCompile([]); cmpSay('There are no sources here yet. Open a list file.', true); return; }
+    renderCompile(doc.sources.map(function (s) { return s.key; }));
+    cmpSay('Sources already in this issue are unticked.');
+  });
+  $('cmpAll').addEventListener('click', function () {
+    var cbs = $('cmpList').querySelectorAll('input'), all = Array.prototype.every.call(cbs, function (c) { return c.checked; });
+    Array.prototype.forEach.call(cbs, function (c) { c.checked = !all; });
+    $('cmpAll').textContent = all ? 'Tick all' : 'Untick all';
+  });
+  $('cmpAdd').addEventListener('click', function () {
+    var picked = Array.prototype.filter.call($('cmpList').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return c.value; });
+    if (!picked.length) { cmpSay('Tick at least one source.', true); return; }
+    var D = WP.normalize(doc).digest, secName = $('cmpSection').value.trim();
+    var md = picked.map(function (k) { return WP.digestStub(sourceByKey(k), D); }).join('\n\n');
+    // The untouched template gives way to the compiled items.
+    if (doc.body === digestStarter().body) doc.body = '';
+    doc.body = WP.addToSection(doc.body, secName, md);
+    $('t-body').value = doc.body;
+    changed(true); renderCompile(cmpKeys);
+    cmpSay('Added ' + picked.length + (picked.length === 1 ? ' item' : ' items') + (secName ? ' to ' + secName : ' at the end') + '. Write each beat where the [square brackets] are; the checks above the pages list what is left.');
+  });
+
   // ------------------------------------------------------------------ layout with Paged.js
   var lastResult = null, pageCount = 0, pageWidth = 816;
   function whenIdle() {
@@ -804,9 +948,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('style[data-pagedjs-inserted-styles]'), function (s) { s.remove(); });
     var stage = $('stage'); stage.textContent = '';
     var previewer = new PagedModule.Previewer();
-    var isBrief = doc.meta.kind === 'brief', isBook = doc.meta.kind === 'book';
+    var isBrief = doc.meta.kind === 'brief', isBook = doc.meta.kind === 'book', isDigest = doc.meta.kind === 'digest';
     pageWidth = r.size ? r.size.w : 816;
-    return previewer.preview(r.html, [{ 'paper.css': (isBrief ? BRIEF_CSS : isBook ? BOOK_CSS : PAPER_CSS) + '\n' + r.vars }], stage).then(function (flow) {
+    return previewer.preview(r.html, [{ 'paper.css': (isBrief ? BRIEF_CSS : isBook ? BOOK_CSS : isDigest ? DIGEST_CSS : PAPER_CSS) + '\n' + r.vars }], stage).then(function (flow) {
       pageCount = flow.total;
       Array.prototype.forEach.call(stage.querySelectorAll('.cover-length'), function (el) { el.textContent = String(flow.total); });
       var pages = $('pages'); pages.textContent = '';
@@ -821,7 +965,9 @@
       fit();
       var sumPages = Array.prototype.filter.call(pages.querySelectorAll('.pagedjs_page'), function (pg) { var sec = pg.querySelector('section.summary'); return sec && sec.textContent.trim(); }).length;
       if (sumPages > 1) paintChecks(r.problems.concat([{ level: 'check', msg: 'The executive summary runs to ' + sumPages + ' pages. The template keeps it to one.', where: 'summary' }]));
-      $('viewStats').innerHTML = isBook
+      $('viewStats').innerHTML = isDigest
+        ? '<b>' + flow.total + '</b> ' + (flow.total === 1 ? 'page' : 'pages') + ' · <b>' + r.stats.items + '</b> ' + (r.stats.items === 1 ? 'item' : 'items') + ' in <b>' + r.stats.sections + '</b> ' + (r.stats.sections === 1 ? 'section' : 'sections') + ' · <b>' + r.stats.words.toLocaleString() + '</b> words · <b>' + r.stats.cited + '</b> ' + (r.stats.cited === 1 ? 'source' : 'sources')
+        : isBook
         ? '<b>' + flow.total + '</b> pages · <b>' + r.stats.chapters + '</b> ' + (r.stats.chapters === 1 ? 'chapter' : 'chapters') + ' · <b>' + r.stats.words.toLocaleString() + '</b> words · <b>' + r.stats.notes + '</b> ' + (r.stats.notes === 1 ? 'note' : 'notes') + ' · <b>' + r.stats.cited + '</b> ' + (r.stats.cited === 1 ? 'source' : 'sources')
         : isBrief
         ? '<b>' + flow.total + '</b> pages · <b>' + r.stats.stories + '</b> ' + (r.stats.stories === 1 ? 'story' : 'stories') + ' · <b>' + r.stats.words.toLocaleString() + '</b> words · <b>' + r.stats.cited + '</b> sources'
@@ -860,6 +1006,7 @@
   function fileName() {
     if (doc.meta.kind === 'book') return (WP.slug(String(doc.meta.title || 'book').replace(/[\[\]]/g, '')).slice(0, 60) || 'book') + '.json';
     if (doc.meta.kind === 'brief') return (WP.slug('brief-' + (doc.meta.number || '') + '-' + String(doc.meta.briefName || '').replace(/[\[\]]/g, '')).slice(0, 60) || 'brief') + '.json';
+    if (doc.meta.kind === 'digest') return (WP.slug(String(doc.digest.name || 'digest').replace(/[\[\]]/g, '') + '-no-' + (doc.meta.number || '')).slice(0, 60) || 'digest') + '.json';
     var base = WP.slug((doc.meta.number ? 'wp-' + doc.meta.number + '-' : '') + (doc.meta.shortTitle || doc.meta.title || 'white-paper').replace(/[\[\]]/g, '')).slice(0, 60) || 'white-paper';
     return base + '.json';
   }
@@ -882,18 +1029,27 @@
   var newArmed = false;
   $('newBtn').addEventListener('click', function () {
     var b = $('newBtn'), k = doc.meta.kind;
-    if (!newArmed) { newArmed = true; b.textContent = 'Click again: this clears the current ' + k; setTimeout(function () { newArmed = false; $('newBtn').textContent = 'New ' + doc.meta.kind; }, 4000); return; }
-    newArmed = false; b.textContent = 'New ' + k;
-    editing = null; doc = starterOf(k); fillFields(); changed(true); showTab('paper'); setStatus('Started a new ' + k + ' from the template. Save a project file first if you need the old one.');
+    if (!newArmed) { newArmed = true; b.textContent = 'Click again: this clears the current ' + KIND_WORD[k]; setTimeout(function () { newArmed = false; $('newBtn').textContent = 'New ' + KIND_WORD[doc.meta.kind]; }, 4000); return; }
+    newArmed = false; b.textContent = 'New ' + KIND_WORD[k];
+    // A new issue keeps the digest's standing details (name, publisher, colophon, labels) and moves the number on.
+    var keep = k === 'digest' ? JSON.parse(JSON.stringify({ meta: doc.meta, digest: doc.digest })) : null;
+    editing = null; doc = starterOf(k);
+    if (keep && !/^\[/.test(keep.meta.publisher || '')) {
+      ['publisher', 'site', 'url', 'colophon', 'accent', 'sourcesNote', 'citeMarks'].forEach(function (f) { doc.meta[f] = keep.meta[f]; });
+      ['name', 'volume', 'tagline', 'method', 'issn', 'what', 'why', 'watch', 'cap', 'watchList'].forEach(function (f) { doc.digest[f] = keep.digest[f]; });
+      if (/^\d+$/.test(String(keep.meta.number || '').trim())) doc.meta.number = String(+keep.meta.number + 1);
+    }
+    fillFields(); changed(true); showTab('paper');
+    setStatus(keep && doc.meta.number !== '1' ? 'Started issue ' + doc.meta.number + ', keeping the digest\u2019s name, publisher, and colophon. Save a project file first if you need the old one.' : 'Started a new ' + KIND_WORD[k] + ' from the template. Save a project file first if you need the old one.');
   });
   // The ePUB: the cover drawn as a JPEG, the book's typefaces, and every chapter as its own file.
-  var EPUB_FACES = { garamond: ['Garamond Body', 'Garamond Display'], plex: ['Plex Serif', 'Plex Sans Cond', 'Plex Mono'] };
+  var EPUB_FACES = { garamond: ['Garamond Body', 'Garamond Display'], plex: ['Plex Serif', 'Plex Sans Cond', 'Plex Mono'], digest: ['Plex Serif', 'Plex Sans Cond', 'Plex Mono', 'Garamond Display'] };
   $('epubBtn').addEventListener('click', function () {
-    if (doc.meta.kind !== 'book') return;
-    if (!doc.book.bookId) { doc.book.bookId = uuid(); changed(); }
+    if (doc.meta.kind !== 'book' && doc.meta.kind !== 'digest') return;
+    if (doc.meta.kind === 'book' && !doc.book.bookId) { doc.book.bookId = uuid(); changed(); }
     setStatus('Building the ePUB…');
     coverJpeg().then(function (jpeg) {
-      var fonts = fontRules(EPUB_FACES[doc.book.face]).map(function (f) { return { family: f.family, style: f.style, weight: f.weight, range: f.range, data: b64bytes(f.b64) }; });
+      var fonts = fontRules(EPUB_FACES[doc.meta.kind === 'digest' ? 'digest' : doc.book.face]).map(function (f) { return { family: f.family, style: f.style, weight: f.weight, range: f.range, data: b64bytes(f.b64) }; });
       var bytes;
       try { bytes = WP.epub(doc, { cover: jpeg ? { data: jpeg, type: 'image/jpeg' } : null, fonts: fonts, css: EPUB_CSS, measure: measure }); }
       catch (e) { setStatus('The ePUB could not be built: ' + e.message, true); return; }
@@ -909,7 +1065,7 @@
       if (!pageCount) { setStatus('The pages are not ready yet.', true); return; }
       setStatus('In the print dialog, choose Save as PDF, and turn on Background graphics if the page color is missing.');
       // The PDF takes its file name from the page title.
-      var was = document.title, t = String(doc.meta.kind === 'brief' ? (doc.meta.briefName + ' ' + doc.meta.number) : doc.meta.title || '').replace(/[\[\]*]/g, '').replace(/[\\/:?"<>|]+/g, ' ').trim();
+      var was = document.title, t = String(doc.meta.kind === 'brief' ? (doc.meta.briefName + ' ' + doc.meta.number) : doc.meta.kind === 'digest' ? (doc.digest.name + ' No. ' + doc.meta.number) : doc.meta.title || '').replace(/[\[\]*]/g, '').replace(/[\\/:?"<>|]+/g, ' ').trim();
       if (t) { document.title = t; setTimeout(function () { document.title = was; }, 1500); }
       try { window.print(); } catch (e) { setStatus('Printing is blocked in this view. Open the page in its own browser tab and try again.', true); }
     };

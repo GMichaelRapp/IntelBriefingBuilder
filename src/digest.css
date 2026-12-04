@@ -1,0 +1,174 @@
+/*
+ * The printed Sunday Digest. Paged.js reads this stylesheet instead of paper.css when the
+ * project is a digest. US Letter at 96 px per inch; one 624 px column between 96 px side
+ * margins. IBM Plex Serif for text, Plex Sans Condensed for labels, Plex Mono for numbers
+ * and status lines, and Cormorant Garamond for the nameplate. Each section has a color
+ * (--sc, set on the section by the page script); --wp-accent marks the issue's own labels.
+ * The footer text (name, number, and date) is added by the page script.
+ */
+@page {
+  size: 8.5in 11in;
+  margin: 78px 96px 104px 96px;
+  background: #FFFFFF;
+  @footnote { margin: 0; padding: 0; }
+}
+@page :first {
+  @bottom-left { content: none; } @bottom-right { content: none; }
+}
+.pagedjs_page { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+.dg { --ink: #16191C; --soft: #4A5056; --hair: #DDE0DA; color: var(--ink); font-family: 'Plex Serif', Georgia, serif; font-size: 13.5px; line-height: 22px; font-kerning: normal; hyphens: manual; }
+.dg * { box-sizing: border-box; }
+.dg a { color: inherit; text-decoration: none; }
+.dg p a, .dg li a, .dg .se a, .fn a { text-decoration: underline; text-decoration-thickness: 0.5px; text-underline-offset: 2px; }
+.dg a.url, .fn a.url { text-decoration: none; }
+.dg b { font-weight: 600; }
+.dg p, .dg ul, .dg ol, .dg blockquote { margin: 0 0 10px; }
+.dg p { text-wrap: pretty; orphans: 2; widows: 2; }
+.dg ul, .dg ol { padding-left: 20px; }
+.dg li { margin: 0 0 4px; }
+.dg li::marker { color: var(--sc, var(--wp-accent)); }
+.dg blockquote { padding-left: 16px; border-left: 1px solid var(--hair); font-size: 12.5px; line-height: 20px; color: #2C3035; }
+.dg p.aside { padding-left: 12px; border-left: 1px solid var(--sc, var(--wp-accent)); font-size: 12.5px; line-height: 20px; font-style: italic; color: var(--soft); }
+.dg p.pull { margin: 14px 0; padding: 8px 0; border-top: 1px solid var(--sc, var(--wp-accent)); border-bottom: 1px solid var(--sc, var(--wp-accent)); font-size: 17px; line-height: 25px; font-weight: 600; text-wrap: balance; }
+.dg p.scene { text-align: center; letter-spacing: 0.3em; color: var(--sc, var(--wp-accent)); }
+.dg h4.minor { margin: 16px 0 4px; font-family: 'Plex Sans Cond', sans-serif; font-weight: 600; font-size: 13px; line-height: 18px; letter-spacing: 0.04em; break-after: avoid; }
+.dg .pagebreak { break-after: page; }
+.dg .missing { color: #A3271B; font-weight: 600; }
+
+/* A citation in the text: a small raised source number, linked to its entry under Sources. */
+.dg .src-call { font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 9.5px; line-height: 0; vertical-align: super; color: var(--sc, var(--wp-accent)); margin-left: 1px; letter-spacing: 0.02em; white-space: nowrap; }
+.dg .src-call a, .dg p .src-call a, .dg li .src-call a { color: inherit; text-decoration: none; }
+
+/* Labels: condensed capitals. */
+.dg .dg-lab { margin: 0 0 10px; font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 10.5px; line-height: 14px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--wp-accent); }
+
+/* The front page: the strip, the nameplate between rules, "This week" and "In this issue". */
+.dg .dg-strip { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; padding-bottom: 7px; border-bottom: 1px solid var(--ink); font-family: 'Plex Mono', monospace; font-weight: 500; font-size: 10px; line-height: 14px; letter-spacing: 0.08em; text-transform: uppercase; }
+.dg .dg-strip span:nth-child(2) { text-align: center; }
+.dg .dg-strip span:last-child { text-align: right; }
+.dg .dg-flag { margin: 14px 0 0; text-align: center; font-family: 'Garamond Display', 'Cormorant Garamond', Garamond, serif; font-weight: 600; line-height: 0.98; letter-spacing: -0.005em; white-space: nowrap; }
+.dg .dg-tag { margin: 6px 0 0; text-align: center; font-family: 'Garamond Body', 'EB Garamond', Garamond, serif; font-style: italic; font-size: 16px; line-height: 22px; color: #3D4248; }
+.dg .dg-rules { margin-top: 14px; height: 7px; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.dg .dg-open { display: grid; grid-template-columns: minmax(0, 1fr) 232px; column-gap: 30px; margin-top: 22px; padding-bottom: 22px; border-bottom: 1px solid var(--ink); break-inside: avoid; }
+.dg .dg-open.solo { grid-template-columns: minmax(0, 1fr); }
+.dg .dg-note p { font-size: 15px; line-height: 24px; margin: 0 0 11px; }
+.dg .dg-note p:last-child { margin-bottom: 0; }
+.dg .dg-toc ol { list-style: none; margin: 0; padding: 0; }
+.dg .dg-toc .ts { margin: 14px 0 2px; padding-top: 5px; border-top: 2px solid var(--sc); font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 10px; line-height: 14px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sc); }
+.dg .dg-toc .ts:first-child { margin-top: 0; }
+.dg .dg-toc .ti { display: grid; grid-template-columns: 24px minmax(0, 1fr); margin: 0; padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 12.5px; line-height: 17px; }
+.dg .dg-toc .ti:last-child { border-bottom: 0; }
+.dg .dg-toc .ti .n { font-family: 'Plex Mono', monospace; font-weight: 700; font-size: 10px; color: var(--sc); padding-top: 1px; }
+.dg .dg-toc .ti a { text-decoration: none; text-wrap: pretty; }
+.dg .dg-toc .ti .st { grid-column: 2; margin-top: 2px; font-family: 'Plex Mono', monospace; font-size: 8.5px; line-height: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #6A7076; }
+.dg .dg-open.solo .dg-toc ol { column-count: 2; column-gap: 30px; }
+.dg .dg-open.solo .dg-toc .ti { break-inside: avoid; }
+
+/* Sections: a colored name plate and a rule. */
+.dg .dg-sec { margin-top: 30px; }
+.dg .dg-sbar { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; break-after: avoid; break-inside: avoid; }
+.dg .dg-sname { margin: 0; padding: 5px 10px 4px; background: var(--sc); color: #FFFFFF; font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 12.5px; line-height: 16px; letter-spacing: 0.16em; text-transform: uppercase; }
+.dg .dg-sbar i { flex: 1; height: 0; border-top: 2px solid var(--sc); }
+.dg .dg-count { font-family: 'Plex Mono', monospace; font-size: 9.5px; line-height: 14px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sc); }
+.dg .dg-sbar.plain .dg-sname { background: var(--ink); }
+.dg .dg-sbar.plain i { border-top-color: var(--ink); }
+.dg .dg-sec.anon { margin-top: 26px; }
+
+/* Items: a rule in the section's color, the number, the headline, the status, three beats, the sources. */
+.dg .dg-item { margin: 0 0 24px; padding-left: 14px; border-left: 3px solid var(--sc); }
+.dg .dg-ihead { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: baseline; break-after: avoid; break-inside: avoid; }
+.dg .dg-no { font-family: 'Plex Mono', monospace; font-weight: 700; font-size: 12px; line-height: 16px; color: var(--sc); }
+.dg .dg-title { margin: 0; font-family: 'Plex Serif', Georgia, serif; font-weight: 600; font-size: 19.5px; line-height: 25px; letter-spacing: -0.003em; text-wrap: balance; }
+.dg .dg-status { margin: 5px 0 10px 32px; font-family: 'Plex Mono', monospace; font-weight: 500; font-size: 9.5px; line-height: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: #565C61; break-after: avoid; }
+.dg .dg-status span::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--sc); vertical-align: 0; }
+.dg .dg-ibody { margin-left: 32px; }
+.dg .dg-ihead + .dg-ibody { margin-top: 10px; }
+.dg .beat { margin: 0 0 9px; }
+.dg .beat.b-watch, .dg .dg-isrc { break-inside: avoid; }
+.dg .beat .bl { margin-right: 5px; font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--sc); }
+.dg .beat.b-watch { margin-top: 2px; padding: 7px 10px 8px; background: color-mix(in srgb, var(--sc) 7%, #FFFFFF); }
+.dg .dg-isrc { margin: 10px 0 0; padding-top: 6px; border-top: 1px solid var(--hair); font-size: 11px; line-height: 17px; color: var(--soft); }
+.dg .dg-isrc .k { margin-right: 6px; font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink); }
+.dg .dg-isrc .sn { font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; color: var(--sc); text-decoration: none; }
+.dg .dg-isrc .sep { color: #9AA0A5; }
+.dg .matter { margin: 12px 0; padding: 2px 0 1px 14px; border-left: 2px solid var(--sc, var(--wp-accent)); }
+.dg .matter .m-label { margin-bottom: 6px; font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sc, var(--wp-accent)); }
+.dg .labeled { margin: 6px 0 12px; border-top: 1px solid var(--hair); }
+.dg .labeled .li { display: grid; grid-template-columns: 80px minmax(0, 1fr); column-gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--hair); break-inside: avoid; }
+.dg .labeled .ll { font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; color: var(--sc, var(--wp-accent)); }
+
+/* The watch list. */
+.dg .dg-watch { margin-top: 34px; }
+.dg .dg-wnote, .dg .dg-snote { margin: 0 0 12px; font-style: italic; font-size: 12.5px; line-height: 20px; color: var(--soft); }
+.dg .dg-wl { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+.dg .dg-wl li { display: grid; grid-template-columns: 32px minmax(0, 1fr); margin: 0; padding: 8px 0; border-bottom: 1px solid var(--hair); font-size: 13px; line-height: 20px; break-inside: avoid; }
+.dg .dg-wl .n { font-family: 'Plex Mono', monospace; font-weight: 700; font-size: 11px; color: var(--sc); padding-top: 1px; }
+.dg .dg-wl .ws { margin-right: 6px; font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sc); }
+
+/* Sources, numbered in the order they are first cited. */
+.dg .dg-sources { margin-top: 30px; }
+.dg .dg-src { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+.dg .dg-src li { display: grid; grid-template-columns: 32px minmax(0, 1fr); margin: 0; padding: 8px 0; border-bottom: 1px solid var(--hair); font-size: 12px; line-height: 19px; break-inside: avoid; }
+.dg .dg-src .n { font-family: 'Plex Mono', monospace; font-weight: 700; font-size: 10.5px; color: var(--wp-accent); }
+.dg .dg-src .se { overflow-wrap: anywhere; }
+.dg .dg-src .pre { font-family: 'Plex Sans Cond', sans-serif; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* The colophon: how items are chosen, who publishes the digest. */
+.dg .dg-colo { margin-top: 26px; padding-top: 10px; border-top: 3px solid var(--ink); font-size: 11.5px; line-height: 18px; color: #3D4248; break-inside: avoid; }
+.dg .dg-cname { margin-bottom: 4px; font-family: 'Garamond Display', 'Cormorant Garamond', Garamond, serif; font-weight: 600; font-size: 22px; line-height: 26px; color: var(--ink); }
+.dg .dg-colo .dg-lab { margin: 4px 0 4px; }
+.dg .dg-colo p { margin: 0 0 5px; }
+.dg .dg-colo .dg-pub { font-family: 'Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink); }
+
+/* Figures, tables, timelines and key numbers: one column, caption below. */
+.dg figure.vis { margin: 14px 0 16px; display: flex; flex-direction: column; break-inside: avoid; }
+.dg figure.vis .vbody { order: 1; min-width: 0; }
+.dg figure.vis .gut { order: 2; display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 11px; line-height: 16px; color: var(--soft); }
+.dg figure.vis .vlabel { font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sc, var(--wp-accent)); }
+.dg figure.vis .vnote { flex-basis: 100%; font-style: italic; }
+.dg .vtitle { margin: 0; padding-top: 7px; border-top: 1px solid var(--sc, var(--wp-accent)); font-family: 'Plex Sans Cond', sans-serif; font-weight: 600; font-size: 15px; line-height: 20px; }
+.dg .vsub { margin-top: 2px; font-style: italic; font-size: 12px; line-height: 18px; color: var(--soft); }
+.dg .vbody > svg, .dg .vbody > table, .dg .vbody > ol, .dg .vbody > img, .dg .vbody > .vempty { margin-top: 10px; }
+.dg svg.chart { display: block; width: 100%; height: auto; overflow: visible; }
+.dg svg.chart text { font-family: 'Plex Sans Cond', sans-serif; }
+.dg img.vimg { display: block; max-width: 100%; max-height: 520px; margin-left: auto; margin-right: auto; }
+.dg .vempty { padding: 20px; border: 1px dashed #9AA0A5; color: var(--soft); font-style: italic; text-align: center; }
+.dg table.dtable { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 18px; }
+.dg .dtable th { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--ink); text-align: left; font-family: 'Plex Sans Cond', sans-serif; font-weight: 600; vertical-align: bottom; }
+.dg .dtable td { padding: 6px 10px 6px 0; border-bottom: 1px solid var(--hair); vertical-align: top; }
+.dg .dtable .n { text-align: right; font-variant-numeric: tabular-nums; }
+.dg .dtable th:last-child, .dg .dtable td:last-child { padding-right: 0; }
+.dg .dtable tr.hot td { color: var(--sc, var(--wp-accent)); font-weight: 600; }
+.dg .dtable .code { font-weight: 600; color: var(--sc, var(--wp-accent)); }
+.dg figure.rating { break-inside: auto; }
+.dg .rating .rnote { margin: 8px 0 0; font-size: 12px; line-height: 19px; }
+.dg .rating .dtable { margin-top: 12px; font-size: 11.5px; line-height: 17px; break-inside: avoid; }
+.dg .rating .dtable .mean { width: 140px; font-weight: 600; }
+.dg .rating .dtable th:first-child, .dg .rating .dtable td.code { width: 48px; }
+.dg .timeline { list-style: none; padding: 0; margin: 10px 0 0; }
+.dg .timeline li { display: grid; grid-template-columns: 100px minmax(0, 1fr); column-gap: 12px; margin: 0; padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 12.5px; line-height: 19px; }
+.dg .timeline .when { font-family: 'Plex Mono', monospace; font-size: 11px; color: var(--sc, var(--wp-accent)); font-weight: 700; }
+.dg .stats-wrap { margin: 14px 0 16px; break-inside: avoid; }
+.dg .stats-title { margin: 0 0 8px; font-family: 'Plex Sans Cond', sans-serif; font-weight: 600; font-size: 15px; line-height: 20px; }
+.dg .stats { display: grid; column-gap: 16px; }
+.dg .stat { padding-top: 8px; border-top: 2px solid var(--sc, var(--wp-accent)); }
+.dg .stat .big { font-family: 'Plex Sans Cond', sans-serif; font-weight: 700; font-size: 30px; line-height: 34px; }
+.dg .stat .what { margin-top: 2px; font-size: 12px; line-height: 17px; text-wrap: pretty; }
+.dg .stats-src { margin-top: 6px; font-size: 11px; line-height: 16px; color: var(--soft); }
+
+/* Notes, when an item needs one: marked *, †, ‡ so they are not confused with source numbers. */
+.fn { float: footnote; font-family: 'Plex Serif', Georgia, serif; font-size: 11px; line-height: 16px; font-weight: 400; font-style: normal; letter-spacing: 0; text-transform: none; color: #2C3035; margin: 0 0 4px; overflow-wrap: anywhere; }
+.fn::footnote-call { content: none; }
+.fn::footnote-marker { content: none; }
+.pagedjs_footnote_inner_content .fn { position: relative; display: block; padding-left: 20px; list-style: none; }
+.pagedjs_footnote_inner_content .fn::marker { content: none; }
+.pagedjs_footnote_inner_content .fn .fn-n { position: absolute; left: 0; top: 0; }
+a.fn[data-footnote-call] { display: inline; margin: 0; padding: 0; float: none; }
+.fn .fn-n { display: inline-block; min-width: 20px; color: var(--wp-accent); font-weight: 600; }
+.dg .fn-call { font-size: 9.5px; line-height: 0; color: var(--wp-accent); vertical-align: super; margin-left: 1px; font-weight: 600; }
+.dg .fn-call.sym { font-size: 15px; vertical-align: 0; font-weight: 400; }
+.pagedjs_footnote_content { padding-top: 10px; }
+.pagedjs_footnote_content::before { content: ''; display: block; width: 120px; margin-bottom: 7px; border-top: 1px solid var(--wp-accent); }
+.pagedjs_footnote_content.pagedjs_footnote_empty { padding-top: 0; }
+.pagedjs_footnote_content.pagedjs_footnote_empty::before { content: none; }

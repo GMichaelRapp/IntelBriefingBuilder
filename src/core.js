@@ -423,7 +423,10 @@ var WP = (function () {
   }
 
   // ------------------------------------------------------------------ the paper
-  var PAPER_ACCENT = '#C42A14', BRIEF_ACCENT = '#D9B063', BOOK_ACCENT = '#9E3B22';
+  var PAPER_ACCENT = '#C42A14', BRIEF_ACCENT = '#D9B063', BOOK_ACCENT = '#9E3B22', DIGEST_ACCENT = '#1C3FAA';
+  // The Sunday Digest: each # section takes the next of these colors, unless its heading names one: # Cyber {#4B4FA3}.
+  var SECTION_COLORS = ['#1F6F6A', '#9A6524', '#4B4FA3', '#A3402A', '#5D6B2F', '#4D5B6A'];
+  var DIGEST_COVER = { w: 1600, h: 2400, bg: '#F4F2EC', ink: '#16191C' };
   // eBook page sizes, in inches, with the page margins and text size that suit each (px at 96 per inch).
   var TRIMS = {
     '6x9': { w: 6, h: 9, label: '6 × 9 in, trade paperback', m: [62, 52, 70, 64], fs: 15, lh: 22.5 },
@@ -468,6 +471,13 @@ var WP = (function () {
         cover: { layout: 'photo', bg: '#1F2124', ink: '#FFFFFF', valign: 'bottom', align: 'center', shade: 70, font: 'display', scale: 100, upper: false,
           kicker: '', showSub: true, showAuthor: true, showPub: true, focusX: 50, focusY: 50, zoom: 100, imgW: 0, imgH: 0 }
       },
+      // The Sunday Digest: a weekly issue of three-beat items (what happened, why it matters,
+      // what to watch for), grouped in sections. Number, date, publisher, site, link, colophon,
+      // accent, and the source numbers in the text are shared with the others, under meta.
+      digest: {
+        name: '', volume: '', tagline: '', intro: '', method: '', issn: '',
+        what: 'What happened', why: 'Why it matters', watch: 'Watch for', cap: 150, watchList: true
+      },
       visuals: [], sources: []
     };
   }
@@ -478,7 +488,13 @@ var WP = (function () {
       var src = doc[k] && typeof doc[k] === 'object' ? doc[k] : {};
       Object.keys(d[k]).forEach(function (f) { if (typeof src[f] === typeof d[k][f]) d[k][f] = src[f]; });
     });
-    if (d.meta.kind !== 'brief' && d.meta.kind !== 'book') d.meta.kind = 'paper';
+    if (['brief', 'book', 'digest'].indexOf(d.meta.kind) === -1) d.meta.kind = 'paper';
+    var dg = doc.digest && typeof doc.digest === 'object' ? doc.digest : {};
+    Object.keys(d.digest).forEach(function (f) {
+      var want = typeof d.digest[f], v = dg[f];
+      if (want === 'number' && v !== '' && v !== null && isFinite(+v)) d.digest[f] = Math.max(0, Math.round(+v));
+      else if (typeof v === want) d.digest[f] = v;
+    });
     var bk = doc.book && typeof doc.book === 'object' ? doc.book : {};
     Object.keys(d.book).forEach(function (f) { if (f !== 'cover' && typeof bk[f] === typeof d.book[f]) d.book[f] = bk[f]; });
     var bc = bk.cover && typeof bk.cover === 'object' ? bk.cover : {};
@@ -530,7 +546,7 @@ var WP = (function () {
   function render(input, opts) {
     opts = opts || {};
     var doc = normalize(input), m = doc.meta, brief = m.kind === 'brief';
-    var accent = /^#[0-9a-f]{6}$/i.test(m.accent) ? m.accent : brief ? BRIEF_ACCENT : m.kind === 'book' ? BOOK_ACCENT : PAPER_ACCENT;
+    var accent = /^#[0-9a-f]{6}$/i.test(m.accent) ? m.accent : brief ? BRIEF_ACCENT : m.kind === 'book' ? BOOK_ACCENT : m.kind === 'digest' ? DIGEST_ACCENT : PAPER_ACCENT;
     var problems = [], notes = 0, srcByKey = {}, seen = {}, usedKeys = {}, order = [], firstLoc = {}, labelOf = {};
     doc.sources.forEach(function (s) { srcByKey[s.key] = s; });
     var visById = {}; doc.visuals.forEach(function (v) { visById[v.id] = v; });
@@ -627,6 +643,7 @@ var WP = (function () {
     function paras(text) { return String(text).split(/\n\n/).map(clean).filter(Boolean).map(function (p) { return '<p>' + inline(p, ctx) + '</p>'; }).join(''); }
     if (brief) return renderBrief();
     if (m.kind === 'book') return renderBook(opts.target === 'epub');
+    if (m.kind === 'digest') return renderDigest(opts.target === 'epub');
 
     var title = clean(m.title) || 'Untitled paper', shortTitle = clean(m.shortTitle) || title;
     if (!clean(m.title)) problem('fix', 'The paper has no title yet. Fill it in under Paper.', 'paper');
@@ -995,6 +1012,240 @@ var WP = (function () {
         runningLeft: shortT, shortTitle: shortT, size: { w: Wp, h: Hp }
       };
     }
+    // ---------------------------------------------------------------- the Sunday Digest
+    // A front page (nameplate, "This week", and "In this issue"), then # sections of ## items,
+    // each item told in three beats: what happened, why it matters, and what to watch for,
+    // with its status under the headline and its sources at its foot. Then the watch list,
+    // the numbered sources, and the colophon. For an ePUB (epub true) the front page, each
+    // section, the watch list, and the sources are kept apart, each with its notes.
+    function renderDigest(epub) {
+      var D = doc.digest, name = clean(D.name) ? plainText(D.name) : '', no = clean(m.number), vol = clean(D.volume), dateTxt = clean(m.date);
+      var labels = { what: clean(D.what) || 'What happened', why: clean(D.why) || 'Why it matters', watch: clean(D.watch) || 'Watch for' };
+      var srcPre = epub ? 'sources.xhtml#src-' : '#src-';
+      if (!name) problem('fix', 'The digest has no name yet. Fill it in under Issue.', 'paper');
+      if (!no) problem('check', 'No issue number yet. Fill it in under Issue.', 'paper');
+      if (!dateTxt) problem('check', 'No date is given for the front page. Fill it in under Issue.', 'paper');
+      name = name || 'The Sunday Digest';
+      ctx.silent = true;
+      var symbols = function (n) { var sy = ['*', '†', '‡', '§', '‖', '¶'], k = (n - 1) % 6; return new Array(Math.floor((n - 1) / 6) + 2).join(sy[k]); };
+      if (m.citeMarks) {
+        ctx.mark = function (list) {
+          var nums = [];
+          list.forEach(function (c) { var at = c.key ? order.indexOf(c.key) : -1; if (at !== -1 && nums.indexOf(at + 1) === -1) nums.push(at + 1); });
+          return nums.length ? '<sup class="src-call">' + nums.map(function (n) { return '<a href="' + srcPre + n + '">' + n + '</a>'; }).join(',') + '</sup>' : '';
+        };
+        ctx.noteLabel = symbols;
+      }
+      // Sources cited inside an item are listed at its foot.
+      var curItem = null, baseCite = ctx.cite;
+      ctx.cite = function (list) {
+        if (curItem) list.forEach(function (c) { if (c.key && srcByKey[c.key] && curItem.keys.indexOf(c.key) === -1) curItem.keys.push(c.key); });
+        return baseCite(list);
+      };
+      // In the ePUB, notes go at the end of the file they belong to, as pop-ups.
+      var unitNotes = [], unitId = 'week';
+      if (epub) ctx.note = function (html) {
+        notes++;
+        var n = unitNotes.length + 1, id = unitId + '-' + n, lab = m.citeMarks ? symbols(n) : String(n);
+        unitNotes.push({ id: id, lab: lab, html: html });
+        return '<sup class="nref"><a epub:type="noteref" role="doc-noteref" id="fnr-' + id + '" href="#fn-' + id + '">' + lab + '</a></sup>';
+      };
+      function takeNotes() {
+        var h = unitNotes.length ? '<hr class="notes-rule"/>' + unitNotes.map(function (x) {
+          return '<aside epub:type="footnote" role="doc-footnote" class="fnote" id="fn-' + x.id + '"><p><a class="nback" href="#fnr-' + x.id + '">' + x.lab + '</a> ' + x.html + '</p></aside>';
+        }).join('') : '';
+        unitNotes = [];
+        return h;
+      }
+      // In the ePUB, colors are written on the elements themselves; reading apps ignore CSS variables.
+      function tint(color, prop) { return epub ? ' style="' + prop + ':' + color + '"' : ''; }
+      function itemHref(it) { return (epub ? it.sec.file : '') + '#item-' + it.n; }
+
+      // "This week" comes first, so its citations are numbered first.
+      var introHtml = clean(D.intro) ? paras(D.intro) : '', introNotes = epub ? takeNotes() : '';
+
+      // The items. A line that starts with a beat's label begins a paragraph of its own.
+      var labRe = [labels.what, labels.why, labels.watch].map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|');
+      var SEP = '(?:\\s*[:.\\u2014\\u2013]\\s*\\*\\*|\\*\\*\\s*[:.\\u2014\\u2013]|\\s*[:.\\u2014\\u2013])';
+      var beatRe = new RegExp('^\\s*(?:\\*\\*)?(' + labRe + ')' + SEP + '\\s*', 'i');
+      var md = String(doc.body || '').replace(/\r/g, '').replace(new RegExp('\\n(?=[ \\t]*(?:\\*\\*)?(?:' + labRe + ')' + SEP + ')', 'gi'), '\n\n');
+      var sections = [], sec = null, item = null, itemN = 0, colorN = 0;
+      function trailing(text) { var mm = String(text).match(/\s*\{\s*([^{}]{1,60}?)\s*\}\s*$/); return mm ? { text: String(text).slice(0, mm.index), tag: mm[1] } : { text: String(text), tag: '' }; }
+      function newSection(text) {
+        if (sec && epub) sec.notes += takeNotes();
+        var tr = trailing(text), hex = /^#[0-9a-f]{6}$/i.test(tr.tag) ? tr.tag : '';
+        var n = sections.length + 1;
+        sec = { n: n, id: 'sec-' + n, file: 's' + pad2(n) + '.xhtml', title: clean(tr.text) ? inline(tr.text, ctx, false) : '', plain: clean(tr.text) ? plainText(tr.text) : '',
+          color: hex || SECTION_COLORS[colorN++ % SECTION_COLORS.length], lead: [], items: [], notes: '' };
+        unitId = sec.id;
+        sections.push(sec); item = null; curItem = null;
+      }
+      function newItem(text) {
+        if (!sec) newSection('');
+        var tr = trailing(text);
+        itemN++;
+        item = { n: itemN, sec: sec, title: inline(tr.text, ctx, false), plain: plainText(tr.text), status: clean(tr.tag), out: [], keys: [], beats: {}, words: 0, raw: tr.text + ' ' + tr.tag, watch: '' };
+        sec.items.push(item); curItem = item;
+      }
+      function put(h) { (item ? item.out : sec.lead).push(h); }
+      function count(text) { if (item) { item.words += words(text); item.raw += ' ' + text; } }
+      function withoutNotes(h) { return h.replace(/<span class="fn">[\s\S]*?<\/span><sup class="fn-call[^"]*">[\s\S]*?<\/sup>/g, '').replace(/<sup class="nref">[\s\S]*?<\/sup>/g, ''); }
+      blocks(md).forEach(function (b) {
+        if (b.t === 'h' && b.level === 1) { newSection(b.text); return; }
+        if (b.t === 'h' && b.level === 2) { newItem(b.text); return; }
+        if (!sec) newSection('');
+        if (b.t === 'h') { put('<h4 class="minor">' + inline(b.text, ctx, false) + '</h4>'); return; }
+        if (b.t === 'p') {
+          count(b.text);
+          var bm = b.text.match(beatRe);
+          if (bm) {
+            var which = bm[1].toLowerCase() === labels.what.toLowerCase() ? 'what' : bm[1].toLowerCase() === labels.why.toLowerCase() ? 'why' : 'watch';
+            var h = inline(b.text.slice(bm[0].length), ctx);
+            if (item) { item.beats[which] = 1; if (which === 'watch') item.watch = withoutNotes(h); }
+            put('<p class="beat b-' + which + '"><span class="bl"' + tint(sec.color, 'color') + '>' + esc(labels[which]) + '</span> ' + h + '</p>');
+            return;
+          }
+          put('<p>' + inline(b.text, ctx) + '</p>');
+          return;
+        }
+        if (b.t === 'quote') { count(b.text); put('<blockquote>' + inline(b.text, ctx) + '</blockquote>'); return; }
+        if (b.t === 'matter') { count(b.text); put('<div class="matter"><div class="m-label">' + fmtText(clean(m.matterLabel) || 'Why it matters') + '</div>' + paras(b.text) + '</div>'); return; }
+        if (b.t === 'key') { count(b.text); put('<p class="pull">' + inline(b.text, ctx) + '</p>'); return; }
+        if (b.t === 'side') { count(b.text); put('<p class="aside">' + inline(b.text, ctx) + '</p>'); return; }
+        if (b.t === 'break') { put(epub ? '' : '<div class="pagebreak"></div>'); return; }
+        if (b.t === 'scene') { put('<p class="scene" role="separator">* * *</p>'); return; }
+        if (b.t === 'visual') { put(visualHtml(b.id, false, '')); return; }
+        if (b.t === 'ul' || b.t === 'ol') { count(b.items.join(' ')); put('<' + b.t + (b.t === 'ol' && b.start !== 1 ? ' start="' + b.start + '"' : '') + '>' + b.items.map(function (x) { return '<li>' + inline(x, ctx) + '</li>'; }).join('') + '</' + b.t + '>'); return; }
+        if (b.t === 'labeled') { count(b.items.map(function (x) { return x.text; }).join(' ')); put('<div class="labeled">' + b.items.map(function (x) { return '<div class="li"><div class="ll">' + fmtText(x.label) + '</div><div class="lt">' + inline(x.text, ctx) + '</div></div>'; }).join('') + '</div>'); return; }
+      });
+      if (sec && epub) sec.notes += takeNotes();
+      curItem = null;
+
+      // Checks, item by item.
+      var items = [];
+      sections.forEach(function (s) { items = items.concat(s.items); });
+      if (!clean(doc.body)) problem('fix', 'The digest has no items yet. Start one under Items with a ## heading, or compile them from a source list.', 'body');
+      else if (!items.length) problem('check', 'No items yet. Start each item with a ## heading so it is numbered and listed under "In this issue".', 'body');
+      var GUIDE = /(?<!\^)\[(?![^\]]*@)[A-Za-z][^\]]*\](?!\()/;
+      items.forEach(function (it) {
+        var nn = 'Item ' + pad2(it.n);
+        if (!it.status || /^\[/.test(it.status)) problem('note', nn + ' has no status yet. Put one in braces after its headline: ## Headline {Single source}.', 'body');
+        ['what', 'why', 'watch'].forEach(function (k) { if (!it.beats[k]) problem('note', nn + ' has no “' + labels[k] + '” line.', 'body'); });
+        if (!it.keys.length) problem('check', nn + ' cites no source. Cite one with [@key] where you use it.', 'body');
+        if (D.cap > 0 && it.words > D.cap) problem('note', nn + ' runs to ' + it.words + ' words; the cap under Issue is ' + D.cap + '. An item that wants more is next week’s feature.', 'body');
+        if (GUIDE.test(it.raw)) problem('note', nn + ' still has template guidance in [square brackets].', 'body');
+      });
+      doc.visuals.forEach(function (v) { if (!usedVis[v.id]) problem('note', 'The visual [[' + v.id + ']] is not placed in the items yet.', 'visuals'); });
+      doc.sources.forEach(function (s) { if (!usedKeys[s.key]) problem('note', 'Source @' + s.key + ' is not cited.', 'sources'); });
+
+      // An item's sources: their numbers and short forms.
+      function itemSources(it) {
+        if (!it.keys.length) return '';
+        return '<p class="dg-isrc"><span class="k">' + (it.keys.length > 1 ? 'Sources' : 'Source') + '</span> ' + it.keys.map(function (k) {
+          var n = order.indexOf(k) + 1;
+          return '<span class="si">' + (m.citeMarks && n > 0 ? '<a class="sn" href="' + srcPre + n + '"' + tint(it.sec.color, 'color') + '>' + n + '</a> ' : '') + citeHtml(srcByKey[k], '', false) + '</span>';
+        }).join('<span class="sep"> · </span>') + '</p>';
+      }
+      function itemHtml(it) {
+        var tag = epub ? 'h2' : 'h3';
+        return '<article class="dg-item" id="item-' + it.n + '"' + tint(it.sec.color, 'border-left-color') + '>'
+          + '<header class="dg-ihead"><span class="dg-no"' + tint(it.sec.color, 'color') + '>' + pad2(it.n) + '</span><' + tag + ' class="dg-title">' + it.title + '</' + tag + '></header>'
+          + (it.status ? '<p class="dg-status"><span>' + esc(it.status) + '</span></p>' : '')
+          + '<div class="dg-ibody">' + it.out.join('\n') + itemSources(it) + '</div></article>';
+      }
+      function secHead(s, tag) {
+        if (!s.title) return '';
+        var nItems = s.items.length;
+        return '<header class="dg-sbar"' + tint(s.color, 'border-top-color') + '><' + tag + ' class="dg-sname' + (epub ? ' ch-title' : '') + '" id="h-' + s.id + '"' + tint(s.color, 'color') + '>' + s.title + '</' + tag + '><i></i>'
+          + (nItems ? '<span class="dg-count">' + nItems + (nItems === 1 ? ' item' : ' items') + '</span>' : '') + '</header>';
+      }
+      function secBody(s) { return s.lead.join('\n') + s.items.map(itemHtml).join('\n'); }
+
+      // "In this issue": sections and their items, with each item's status.
+      var tocHtml = '<nav class="dg-toc"><div class="dg-lab">In this issue</div><ol>' + sections.map(function (s) {
+        return (s.title && s.items.length ? '<li class="ts"' + (epub ? tint(s.color, 'color') : ' style="--sc:' + s.color + '"') + '>' + esc(s.plain) + '</li>' : '')
+          + s.items.map(function (it) {
+            return '<li class="ti"' + (epub ? '' : ' style="--sc:' + s.color + '"') + '><span class="n"' + tint(s.color, 'color') + '>' + pad2(it.n) + '</span><a href="' + itemHref(it) + '">' + esc(it.plain) + '</a>'
+              + (it.status && !/^\[/.test(it.status) ? '<span class="st">' + esc(it.status) + '</span>' : '') + '</li>';
+          }).join('');
+      }).join('') + '</ol></nav>';
+      var issueLine = [vol ? 'Vol. ' + vol : '', no ? 'No. ' + no : ''].filter(Boolean).join(' · ');
+      var pub = clean(m.publisher), site = clean(m.site), url = safeUrl(m.url), issn = clean(D.issn).replace(/^ISSN:?\s*/i, '');
+      var tagline = clean(D.tagline) ? fmtText(D.tagline) : '';
+
+      // The watch list: every item's "Watch for" line, to check against later issues.
+      var watched = items.filter(function (it) { return clean(it.watch.replace(/<[^>]+>/g, '')); });
+      var watchInner = D.watchList && watched.length ? '<p class="dg-wnote">Each item’s “' + esc(labels.watch) + '” line, gathered in one place to check against later issues.</p><ol class="dg-wl">' + watched.map(function (it) {
+        return '<li' + (epub ? '' : ' style="--sc:' + it.sec.color + '"') + '><span class="n"' + tint(it.sec.color, 'color') + '>' + pad2(it.n) + '</span><div class="wt">' + (it.sec.plain ? '<span class="ws"' + tint(it.sec.color, 'color') + '>' + esc(it.sec.plain) + '</span> ' : '') + it.watch + '</div></li>';
+      }).join('') + '</ol>' : '';
+      var srcInner = order.length ? (clean(m.sourcesNote) ? '<p class="dg-snote">' + fmtText(m.sourcesNote) + '</p>' : '') + '<ol class="dg-src">' + order.map(function (k, i) {
+        var s = srcByKey[k], loc = firstLoc[k] || (s.kind === 'osint' ? s.st.locator : '');
+        return '<li id="src-' + (i + 1) + '"><span class="n">' + pad2(i + 1) + '</span><div class="se">' + (labelOf[k] ? '<b class="pre">' + fmtText(labelOf[k]) + '</b> ' : '') + citeHtml(s, loc, true) + '</div></li>';
+      }).join('') + '</ol>' : '';
+      if (items.length && !order.length) problem('check', 'No sources are cited yet. Cite with [@key] where you use a source; it prints in the list at the end.', 'sources');
+      var coloInner = (clean(D.method) ? '<div class="dg-lab">How we choose items</div>' + String(D.method).split(/\n\s*\n/).map(function (p) { return '<p>' + fmtText(p.replace(/\n/g, ' ')) + '</p>'; }).join('') : '')
+        + (clean(m.colophon) ? String(m.colophon).split(/\n\s*\n/).map(function (p) { return '<p>' + fmtText(p.replace(/\n/g, ' ')) + '</p>'; }).join('') : '')
+        + (issn ? '<p>ISSN ' + esc(issn) + '</p>' : '')
+        + (pub || site || url ? '<p class="dg-pub">' + [pub ? esc(pub) : '', url ? '<a href="' + esc(url) + '">' + esc(site || url) + '</a>' : site ? esc(site) : ''].filter(Boolean).join(' · ') + '</p>' : '');
+      var stats = { notes: notes, words: words(doc.body) + words(D.intro), figures: figs.length, cited: order.length, items: items.length, sections: sections.filter(function (s) { return s.title; }).length };
+
+      if (epub) {
+        var units = [{ id: 'week', file: 'week.xhtml', kind: 'unnumbered', back: false, label: '', plain: 'This Week', role: '', part: null, hasTitle: true,
+          html: '<header class="dg-sbar"><h1 class="dg-sname ch-title" id="h-week">This Week</h1></header>' + (introHtml ? '<div class="dg-note">' + introHtml + '</div>' : '') + tocHtml + introNotes }];
+        sections.forEach(function (s) {
+          units.push({ id: s.id, file: s.file, kind: 'chapter', back: false, label: '', plain: s.plain || 'Items', role: 'chapter', part: null, hasTitle: !!s.title,
+            html: secHead(s, 'h1') + secBody(s) + s.notes });
+        });
+        if (watchInner) units.push({ id: 'watch', file: 'watch.xhtml', kind: 'back', back: true, label: '', plain: 'Watch List', role: '', part: null, hasTitle: true,
+          html: '<header class="dg-sbar"><h1 class="dg-sname ch-title" id="h-watch">Watch List</h1></header>' + watchInner });
+        if (srcInner) units.push({ id: 'sources', file: 'sources.xhtml', kind: 'back', back: true, label: '', plain: 'Sources', role: 'bibliography', part: null, hasTitle: true,
+          html: '<header class="dg-sbar"><h1 class="dg-sname ch-title" id="h-sources">Sources</h1></header>' + srcInner });
+        var year = (String(m.date).match(/\b(1[89]|20|21)\d\d\b/) || [String(new Date().getFullYear())])[0];
+        return {
+          problems: problems, stats: stats,
+          epub: {
+            title: name, sub: [issueLine, dateTxt].filter(Boolean).join(', '), names: [], authors: [], series: name, seriesNo: /^\d+$/.test(no) ? String(+no) : '', pub: pub, site: site, url: url, year: year, accent: accent,
+            titlePage: (issueLine ? '<p class="tp-series">' + esc(issueLine) + '</p>' : '') + '<h1 class="tp-title dg-flag">' + esc(name) + '</h1>' + (tagline ? '<p class="tp-sub">' + tagline + '</p>' : '')
+              + '<p class="tp-rule" aria-hidden="true"></p>' + (dateTxt ? '<p class="tp-by">' + esc(dateTxt) + '</p>' : '')
+              + '<div class="tp-foot">' + (pub ? '<p class="tp-pub">' + esc(pub) + '</p>' : '') + (site ? '<p class="tp-site">' + esc(site) + '</p>' : '') + '</div>',
+            copyPage: '<p class="cp-title"><i>' + esc(name) + '</i>' + (issueLine || dateTxt ? ', ' + esc([issueLine, dateTxt].filter(Boolean).join(', ')) : '') + '</p>' + coloInner,
+            dedication: '', epigraph: '', about: '', aboutCount: 0,
+            description: name + (issueLine ? ', ' + issueLine : '') + (dateTxt ? ', ' + dateTxt : '') + '.' + (items.length ? ' In this issue: ' + items.map(function (it) { return it.plain; }).join('; ') + '.' : ''),
+            subjects: sections.map(function (s) { return s.plain; }).filter(Boolean),
+            ident: pseudoUuid(name + '|' + vol + '|' + no + '|' + dateTxt),
+            units: units
+          }
+        };
+      }
+
+      // ---- print
+      var flagSize = 92;
+      if (opts.measure || MEASURE) { try { var w100 = (opts.measure || MEASURE)(name, '600 100px "Garamond Display"'); if (w100 > 0) flagSize = Math.floor(100 * 612 / w100); } catch (e) { flagSize = 92; } }
+      else flagSize = Math.floor(612 / (Math.max(8, name.length) * 0.41));
+      flagSize = Math.max(44, Math.min(132, flagSize));
+      var front = '<section class="dg-front">'
+        + '<div class="dg-strip"><span>' + esc(issueLine) + '</span><span>' + esc(dateTxt) + '</span><span>' + esc(pub || site) + '</span></div>'
+        + '<h1 class="dg-flag" style="font-size:' + flagSize + 'px">' + esc(name) + '</h1>'
+        + (tagline ? '<p class="dg-tag">' + tagline + '</p>' : '')
+        + '<div class="dg-rules"></div>'
+        + '<div class="dg-open' + (introHtml ? '' : ' solo') + '">' + (introHtml ? '<div class="dg-note"><div class="dg-lab">This week</div>' + introHtml + '</div>' : '') + (items.length ? tocHtml : '') + '</div>'
+        + '</section>';
+      var body = sections.map(function (s, i) {
+        return '<section class="dg-sec' + (s.title ? '' : ' anon') + (i === 0 ? ' first' : '') + '" id="' + s.id + '" style="--sc:' + s.color + '">' + secHead(s, 'h2') + secBody(s) + '</section>';
+      }).join('\n');
+      var watch = watchInner ? '<section class="dg-watch" id="watch"><header class="dg-sbar plain"><h2 class="dg-sname">Watch list</h2><i></i></header>' + watchInner + '</section>' : '';
+      var srcs = srcInner ? '<section class="dg-sources" id="sources"><header class="dg-sbar plain"><h2 class="dg-sname">Sources</h2><i></i></header>' + srcInner + '</section>' : '';
+      var colo = coloInner ? '<section class="dg-colo"><div class="dg-cname">' + esc(name) + '</div>' + coloInner + '</section>' : '';
+      var foot = name + (no ? ' · No. ' + no : '') + (dateTxt ? ' · ' + dateTxt : '');
+      var vars = ':root{--wp-accent:' + accent + ';--wp-paper:#FFFFFF;}';
+      var fbox = 'font-family:"Plex Mono",monospace;font-size:10px;line-height:14px;letter-spacing:0.08em;text-transform:uppercase;color:#565C61;vertical-align:top;padding-top:12px;border-top:1px solid #16191C;margin-top:30px;';
+      var running = '@page{@bottom-left{content:"' + cssStr(foot) + '";' + fbox + '}@bottom-right{content:counter(page) " / " counter(pages);' + fbox + 'color:#16191C;font-weight:700;}}';
+      return {
+        html: '<div class="dg">' + front + body + watch + srcs + colo + '</div>',
+        vars: vars + running, problems: problems, stats: stats,
+        runningLeft: foot, shortTitle: name
+      };
+    }
     var html = '<div class="wp">' + cover + contents + sumHtml + '<section class="wp-body">' + bodyHtml + '</section>' + (appHtml ? '<section class="wp-appendix">' + appHtml + '</section>' : '') + backHtml + '</div>';
     return {
       html: html, vars: vars + running, problems: problems,
@@ -1062,6 +1313,7 @@ var WP = (function () {
   // the preview under Cover, and (drawn to a canvas by the page) the ePUB's cover image.
   function coverSvg(input, o) {
     o = o || {};
+    if (normalize(input).meta.kind === 'digest') return digestCoverSvg(input, o);
     var doc = normalize(input), m = doc.meta, B = doc.book, C = B.cover, T = TRIMS[B.trim];
     var W = 1600, H = Math.round(W * T.h / T.w), accent = /^#[0-9a-f]{6}$/i.test(m.accent) ? m.accent : BOOK_ACCENT;
     var measure = o.measure || MEASURE, F = COVER_FONTS[C.font], small = F.small, id = o.idPrefix || 'cv';
@@ -1188,9 +1440,101 @@ var WP = (function () {
     return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="cover-svg" viewBox="0 0 ' + W + ' ' + H + '"' + size + ' preserveAspectRatio="xMidYMid slice" role="img" aria-label="' + esc('Cover: ' + clean(m.title ? plainText(m.title) : 'Untitled book')) + '">'
       + (o.fontCss || defs.length ? '<defs>' + (o.fontCss ? '<style>' + o.fontCss + '<\/style>' : '') + defs.join('') + '</defs>' : '') + out.join('') + '</svg>';
   }
-  function coverSize(input) { var T = TRIMS[normalize(input).book.trim]; return { w: 1600, h: Math.round(1600 * T.h / T.w) }; }
+  function coverSize(input) { var d = normalize(input); if (d.meta.kind === 'digest') return { w: DIGEST_COVER.w, h: DIGEST_COVER.h }; var T = TRIMS[d.book.trim]; return { w: 1600, h: Math.round(1600 * T.h / T.w) }; }
+  function coverBg(input) { var d = normalize(input); return d.meta.kind === 'digest' ? DIGEST_COVER.bg : d.book.cover.bg; }
   // The faces a cover uses, so the page can embed just those when it draws the cover as an image.
-  function coverFamilies(input) { var F = COVER_FONTS[normalize(input).book.cover.font]; return F.family === F.small ? [F.family] : [F.family, F.small]; }
+  function coverFamilies(input) { var d = normalize(input); if (d.meta.kind === 'digest') return ['Garamond Display', 'Garamond Body', 'Plex Mono']; var F = COVER_FONTS[d.book.cover.font]; return F.family === F.small ? [F.family] : [F.family, F.small]; }
+
+  // ------------------------------------------------------------------ the Sunday Digest's cover, for reading apps
+  // Its sections and items, read from the markup as the renderer reads them: the colors come out the same.
+  function digestOutline(input) {
+    var doc = normalize(input), D = doc.digest, secs = [], sec = null, n = 0, colorN = 0;
+    String(doc.body || '').replace(/\r/g, '').split('\n').forEach(function (line) {
+      var mm = line.trim().match(/^(#{1,2})\s+(.+)$/);
+      if (!mm) return;
+      var t = mm[2], tm = t.match(/\s*\{\s*([^{}]{1,60}?)\s*\}\s*$/), tag = tm ? tm[1] : '';
+      if (tm) t = t.slice(0, tm.index);
+      if (mm[1] === '#') { sec = { plain: plainText(t), color: /^#[0-9a-f]{6}$/i.test(tag) ? tag : SECTION_COLORS[colorN++ % SECTION_COLORS.length], items: [] }; secs.push(sec); return; }
+      if (!sec) { sec = { plain: '', color: SECTION_COLORS[colorN++ % SECTION_COLORS.length], items: [] }; secs.push(sec); }
+      sec.items.push({ n: ++n, plain: plainText(t), status: clean(tag) });
+    });
+    return { name: clean(D.name) ? plainText(D.name) : 'The Sunday Digest', sections: secs };
+  }
+  // A newsprint front page, 1600 × 2400: the nameplate, the issue and date, and the issue's headlines.
+  function digestCoverSvg(input, o) {
+    o = o || {};
+    var doc = normalize(input), m = doc.meta, D = doc.digest, out = [], W = DIGEST_COVER.w, H = DIGEST_COVER.h, mx = 120, maxW = W - 2 * mx;
+    var accent = /^#[0-9a-f]{6}$/i.test(m.accent) ? m.accent : DIGEST_ACCENT, ink = DIGEST_COVER.ink, measure = o.measure || MEASURE;
+    var CW = { 'Garamond Display': 0.44, 'Garamond Body': 0.47, 'Plex Mono': 0.6 };
+    var CSS = { 'Garamond Display': COVER_FONTS.display.css, 'Garamond Body': COVER_FONTS.serif.css, 'Plex Mono': COVER_FONTS.mono.css };
+    function width(text, size, fam, weight, italic, ls) {
+      var w = null;
+      if (measure) { try { w = measure(text, (italic ? 'italic ' : '') + weight + ' ' + size + 'px "' + fam + '"'); } catch (e) { w = null; } }
+      if (w === null || !isFinite(w)) w = text.length * size * CW[fam] * (fam !== 'Plex Mono' && text === text.toUpperCase() && /[A-Z]/.test(text) ? 1.25 : 1);
+      return w + Math.max(0, text.length - 1) * (ls || 0) * size;
+    }
+    function wrap(text, size, fam, weight, italic, max) {
+      var ws = clean(text).split(' '), ls = [], line = '';
+      ws.forEach(function (w) { var t = line ? line + ' ' + w : w; if (line && width(t, size, fam, weight, italic) > max) { ls.push(line); line = w; } else line = t; });
+      if (line) ls.push(line);
+      return ls;
+    }
+    function text(x, y, s, size, fam, weight, o2) {
+      o2 = o2 || {};
+      out.push('<text x="' + x + '" y="' + y.toFixed(1) + '"' + (o2.anchor ? ' text-anchor="' + o2.anchor + '"' : '') + ' font-family="' + esc(CSS[fam]) + '" font-size="' + size + '" font-weight="' + weight + '"'
+        + (o2.italic ? ' font-style="italic"' : '') + (o2.ls ? ' letter-spacing="' + (o2.ls * size).toFixed(1) + '"' : '') + ' fill="' + (o2.fill || ink) + '"' + (o2.op ? ' fill-opacity="' + o2.op + '"' : '') + '>' + esc(s) + '</text>');
+    }
+    var ol = digestOutline(doc), name = ol.name, no = clean(m.number), vol = clean(D.volume);
+    var issue = [vol ? 'Vol. ' + vol : '', no ? 'No. ' + no : ''].filter(Boolean).join(' \u00B7 ').toUpperCase(), dateTxt = clean(m.date).toUpperCase();
+    out.push('<rect width="' + W + '" height="' + H + '" fill="' + DIGEST_COVER.bg + '"/>');
+    // The strip above the nameplate.
+    var y = 150;
+    if (issue) text(mx, y, issue, 34, 'Plex Mono', 500, { ls: 0.08 });
+    if (dateTxt) text(W - mx, y, dateTxt, 34, 'Plex Mono', 500, { ls: 0.08, anchor: 'end' });
+    out.push('<rect x="' + mx + '" y="' + (y + 26) + '" width="' + maxW + '" height="3" fill="' + ink + '"/>');
+    // The nameplate: one line if it is large enough, otherwise two, balanced.
+    var fam = 'Garamond Display', one = Math.min(270, Math.floor(maxW * 100 / width(name, 100, fam, 600))), lines = [name], size = one;
+    if (one < 170 && name.indexOf(' ') !== -1) {
+      var wsN = name.split(' '), best = null;
+      for (var k = 1; k < wsN.length; k++) { var a = wsN.slice(0, k).join(' '), b = wsN.slice(k).join(' '), wmax = Math.max(width(a, 100, fam, 600), width(b, 100, fam, 600)); if (!best || wmax < best.w) best = { w: wmax, l: [a, b] }; }
+      lines = best.l; size = Math.min(270, Math.floor(maxW * 100 / best.w));
+    }
+    y += 70;
+    lines.forEach(function (l) { y += size * 0.86; text(W / 2, y, l, size, fam, 600, { anchor: 'middle' }); y += size * 0.1; });
+    if (clean(D.tagline)) { y += 70; text(W / 2, y, plainText(D.tagline), 46, 'Garamond Body', 400, { anchor: 'middle', italic: true, op: 0.85 }); }
+    y += 50;
+    out.push('<rect x="' + mx + '" y="' + y + '" width="' + maxW + '" height="9" fill="' + ink + '"/><rect x="' + mx + '" y="' + (y + 17) + '" width="' + maxW + '" height="3" fill="' + ink + '"/>');
+    y += 100;
+    text(mx, y, 'IN THIS ISSUE', 32, 'Plex Mono', 700, { ls: 0.16, fill: accent });
+    y += 34;
+    // The headlines, until the page is full.
+    var all = [];
+    ol.sections.forEach(function (s) { s.items.forEach(function (it) { all.push({ it: it, color: s.color }); }); });
+    var bottom = H - 230, shown = 0;
+    for (var i = 0; i < all.length; i++) {
+      var it = all[i].it, hl = wrap(it.plain, 58, 'Garamond Body', 600, false, maxW - 120), st = it.status && !/^\[/.test(it.status) ? it.status.toUpperCase() : '';
+      if (hl.length > 3) { hl = hl.slice(0, 3); hl[2] = hl[2].replace(/\s+\S*$/, '') + '\u2026'; }
+      var need = 36 + hl.length * 68 + (st ? 46 : 0) + 30;
+      if (y + need > bottom - (i < all.length - 1 ? 60 : 0)) break;
+      y += 36;
+      out.push('<rect x="' + mx + '" y="' + y + '" width="' + maxW + '" height="2" fill="' + ink + '" fill-opacity="0.18"/>');
+      y += 30;
+      text(mx, y + 50, pad2(it.n), 40, 'Plex Mono', 700, { fill: all[i].color });
+      hl.forEach(function (l, j) { text(mx + 120, y + 52 + j * 68, l, 58, 'Garamond Body', 600); });
+      y += hl.length * 68;
+      if (st) { y += 46; out.push('<circle cx="' + (mx + 129) + '" cy="' + (y - 10) + '" r="9" fill="' + all[i].color + '"/>'); text(mx + 150, y, st, 28, 'Plex Mono', 500, { ls: 0.1, op: 0.7 }); }
+      shown++;
+    }
+    if (shown < all.length) { y += 64; text(mx + 120, y, '+ ' + (all.length - shown) + ' more inside', 36, 'Garamond Body', 400, { italic: true, op: 0.8 }); }
+    // The foot: publisher and site.
+    var pub = clean(m.publisher) ? plainText(m.publisher).toUpperCase() : '', site = clean(m.site) ? plainText(m.site) : '';
+    out.push('<rect x="' + mx + '" y="' + (H - 170) + '" width="' + maxW + '" height="3" fill="' + ink + '"/>');
+    if (pub) text(mx, H - 112, pub, 32, 'Plex Mono', 700, { ls: 0.12 });
+    if (site) text(W - mx, H - 112, site, 32, 'Plex Mono', 500, { anchor: 'end', op: 0.75 });
+    var size2 = o.standalone ? ' width="' + W + '" height="' + H + '"' : '';
+    return '<svg xmlns="http://www.w3.org/2000/svg" class="cover-svg" viewBox="0 0 ' + W + ' ' + H + '"' + size2 + ' role="img" aria-label="' + esc('Cover: ' + name + (no ? ', No. ' + no : '')) + '">'
+      + (o.fontCss ? '<defs><style>' + o.fontCss + '<\/style></defs>' : '') + out.join('') + '</svg>';
+  }
 
   // ------------------------------------------------------------------ the ePUB
   // An EPUB 3 package, built from the same text as the PDF: one file per part and chapter,
@@ -1255,9 +1599,11 @@ var WP = (function () {
 
   function epubFiles(input, o) {
     o = o || {};
-    var doc = normalize(input);
-    doc.meta.kind = 'book';
+    var doc = normalize(input), digest = doc.meta.kind === 'digest';
+    if (!digest) doc.meta.kind = 'book';
     var B = doc.book, r = render(doc, { target: 'epub', measure: o.measure }), E = r.epub;
+    // A digest is set in IBM Plex, in spaced paragraphs.
+    var face = digest ? 'plex' : B.face, para = digest ? 'block' : B.para;
     var lang = clean(B.lang) || 'en', files = [], items = [], spine = [], imgN = 0, seenImg = {};
     var langAttr = ' xml:lang="' + esc(lang) + '" lang="' + esc(lang) + '"';
     function add(name, data, type, id, props, linear) {
@@ -1278,7 +1624,7 @@ var WP = (function () {
     }
     function page(titleText, body, bodyType) {
       return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"' + langAttr + '>\n<head>\n<meta charset="UTF-8"/>\n<title>' + esc(titleText) + '</title>\n<link rel="stylesheet" type="text/css" href="../css/book.css"/>\n</head>\n'
-        + '<body' + (bodyType ? ' epub:type="' + bodyType + '"' : '') + ' class="' + 'face-' + B.face + ' para-' + B.para + '">\n' + xhtml(body) + '\n</body>\n</html>\n';
+        + '<body' + (bodyType ? ' epub:type="' + bodyType + '"' : '') + ' class="' + 'face-' + face + ' para-' + para + (digest ? ' digest' : '') + '">\n' + xhtml(body) + '\n</body>\n</html>\n';
     }
     function textFile(name, id, titleText, body, bodyType) {
       var x = page(titleText, images(body), bodyType);
@@ -1304,7 +1650,7 @@ var WP = (function () {
     var cs = coverSize(doc);
     textFile('cover.xhtml', 'cover', 'Cover', '<section epub:type="cover" class="cover-page"><img role="doc-cover" src="../' + coverName + '" alt="' + esc('Cover of ' + E.title) + '" width="' + cs.w + '" height="' + cs.h + '"/></section>', 'cover');
     textFile('title.xhtml', 'titlepage', E.title, '<section epub:type="titlepage" class="titlepage">' + E.titlePage + '</section>', 'frontmatter');
-    textFile('copyright.xhtml', 'copyright', 'Copyright', '<section epub:type="copyright-page" class="copyright">' + E.copyPage + '</section>', 'frontmatter');
+    textFile('copyright.xhtml', 'copyright', digest ? 'Colophon' : 'Copyright', '<section epub:type="copyright-page" class="copyright">' + E.copyPage + '</section>', 'frontmatter');
     if (E.dedication) textFile('dedication.xhtml', 'dedication', 'Dedication', '<section epub:type="dedication" role="doc-dedication" class="dedication">' + E.dedication + '</section>', 'frontmatter');
     if (E.epigraph) textFile('epigraph.xhtml', 'epigraph', 'Epigraph', '<section epub:type="epigraph" role="doc-epigraph" class="epigraph">' + E.epigraph + '</section>', 'frontmatter');
 
@@ -1321,7 +1667,7 @@ var WP = (function () {
     function navLi(n) { return '<li><a href="text/' + n.u.file + '">' + esc(navText(n.u)) + '</a>' + (n.kids.length ? '<ol>' + n.kids.map(navLi).join('') + '</ol>' : '') + '</li>'; }
     var navRows = tree.map(navLi).join('') +(E.about ? '<li><a href="text/about.xhtml">About the ' + (E.aboutCount > 1 ? 'Authors' : 'Author') + '</a></li>' : '');
     var firstBody = E.units.filter(function (u) { return !u.back; })[0];
-    var nav = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"' + langAttr + '>\n<head>\n<meta charset="UTF-8"/>\n<title>Contents</title>\n<link rel="stylesheet" type="text/css" href="css/book.css"/>\n</head>\n<body epub:type="frontmatter" class="face-' + B.face + '">\n'
+    var nav = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE html>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"' + langAttr + '>\n<head>\n<meta charset="UTF-8"/>\n<title>Contents</title>\n<link rel="stylesheet" type="text/css" href="css/book.css"/>\n</head>\n<body epub:type="frontmatter" class="face-' + face + '">\n'
       + '<nav epub:type="toc" role="doc-toc" id="toc" class="contents"><h1 class="fm-h">Contents</h1>\n<ol>' + navRows + '</ol></nav>\n'
       + '<nav epub:type="landmarks" id="landmarks" hidden=""><h2>Landmarks</h2><ol><li><a epub:type="cover" href="text/cover.xhtml">Cover</a></li><li><a epub:type="titlepage" href="text/title.xhtml">Title page</a></li><li><a epub:type="toc" href="nav.xhtml#toc">Contents</a></li>'
       + (firstBody ? '<li><a epub:type="bodymatter" href="text/' + firstBody.file + '">Start reading</a></li>' : '') + '</ol></nav>\n</body>\n</html>\n';
@@ -1335,7 +1681,7 @@ var WP = (function () {
     if (E.about) textFile('about.xhtml', 'about', 'About the ' + (E.aboutCount > 1 ? 'Authors' : 'Author'), '<section class="unit k-back about" aria-labelledby="h-about"><header class="ch-head"><h1 class="ch-title" id="h-about">About the ' + (E.aboutCount > 1 ? 'Authors' : 'Author') + '</h1></header>' + E.about + '</section>', 'backmatter');
 
     // The older table of contents, for reading apps that still look for one.
-    var isbn = clean(B.isbn).replace(/[^0-9Xx]/g, ''), ident = isbn.length === 13 || isbn.length === 10 ? 'urn:isbn:' + isbn : 'urn:uuid:' + (/^[0-9a-f-]{36}$/i.test(clean(B.bookId)) ? clean(B.bookId).toLowerCase() : pseudoUuid(E.title + '|' + E.names.join('|')));
+    var isbn = digest ? '' : clean(B.isbn).replace(/[^0-9Xx]/g, ''), ident = digest ? 'urn:uuid:' + E.ident : isbn.length === 13 || isbn.length === 10 ? 'urn:isbn:' + isbn : 'urn:uuid:' + (/^[0-9a-f-]{36}$/i.test(clean(B.bookId)) ? clean(B.bookId).toLowerCase() : pseudoUuid(E.title + '|' + E.names.join('|')));
     var playN = 0, ncxRows = listed.map(function (u) { playN++; return '<navPoint id="np' + playN + '" playOrder="' + playN + '"><navLabel><text>' + esc(navText(u)) + '</text></navLabel><content src="text/' + u.file + '"/></navPoint>'; }).join('\n');
     add('toc.ncx', '<?xml version="1.0" encoding="UTF-8"?>\n<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"' + ' xml:lang="' + esc(lang) + '">\n<head><meta name="dtb:uid" content="' + esc(ident) + '"/><meta name="dtb:depth" content="1"/><meta name="dtb:totalPageCount" content="0"/><meta name="dtb:maxPageNumber" content="0"/></head>\n<docTitle><text>' + esc(E.title) + '</text></docTitle>\n<navMap>\n' + ncxRows + '\n</navMap>\n</ncx>\n', 'application/x-dtbncx+xml', 'ncx');
 
@@ -1349,9 +1695,17 @@ var WP = (function () {
     meta.push('<dc:language>' + esc(lang) + '</dc:language>');
     if (E.pub) meta.push('<dc:publisher>' + esc(E.pub) + '</dc:publisher>');
     var dd = w3cDate(doc.meta.date); if (dd) meta.push('<dc:date>' + dd + '</dc:date>');
+    if (digest) {
+      // A digest describes itself: its name, issue, and date, then its headlines; its sections are its subjects.
+      meta.push('<dc:description>' + esc(E.description) + '</dc:description>');
+      E.subjects.forEach(function (s) { meta.push('<dc:subject>' + esc(s) + '</dc:subject>'); });
+      var issn = clean(doc.digest.issn).replace(/^ISSN:?\s*/i, '');
+      if (/^\d{4}-?\d{3}[\dXx]$/.test(issn)) meta.push('<dc:source>urn:issn:' + esc(issn) + '</dc:source>');
+    } else {
     if (clean(B.copyright)) meta.push('<dc:rights>' + esc(lines(B.copyright).join(' ')) + '</dc:rights>');
     if (clean(B.description)) meta.push('<dc:description>' + esc(plainText(String(B.description).replace(/\n+/g, ' '))) + '</dc:description>');
     String(B.subjects || '').split(/[,;\n]/).map(clean).filter(Boolean).forEach(function (s) { meta.push('<dc:subject>' + esc(s) + '</dc:subject>'); });
+    }
     if (isbn && ident.indexOf('urn:isbn') === 0 && clean(B.bookId)) meta.push('<dc:identifier id="uuid">urn:uuid:' + esc(clean(B.bookId).toLowerCase()) + '</dc:identifier>');
     if (E.series) {
       meta.push('<meta property="belongs-to-collection" id="series">' + esc(E.series) + '</meta>', '<meta refines="#series" property="collection-type">series</meta>');
@@ -1395,6 +1749,54 @@ var WP = (function () {
     return CITER.listFile(name || '', (sources || []).filter(function (s) { return s.kind === 'osint'; }).map(function (s) { return { id: s.osintId || 'wpb-' + s.key, st: s.st }; }));
   }
 
+  // ------------------------------------------------------------------ compiling a digest from a source list
+  // An OSINT rating's second character grades the information: 1 Confirmed ... 6 Unknown.
+  function statusFromRating(r) { var mm = clean(r).match(/^[A-F]([1-6])$/i); return mm ? RATING_KEY.cred[+mm[1] - 1][1] : ''; }
+  // The keys of the sources here that a list file holds (whether just added or already here).
+  function keysInList(text, sources) {
+    if (!CITER) return [];
+    var res = CITER.parseListFile(text, OSINT_TYPES, OSINT_KEYS);
+    if (res.error) return [];
+    var byId = {}, byLabel = {};
+    (sources || []).forEach(function (s) { if (s.osintId) byId[s.osintId] = s.key; if (s.kind === 'osint') byLabel[sourceLabel(s)] = s.key; });
+    var out = [];
+    res.items.forEach(function (it) { var k = byId[it.id] || byLabel[sourceLabel({ kind: 'osint', st: it.st })]; if (k && out.indexOf(k) === -1) out.push(k); });
+    return out;
+  }
+  // One item, laid out from a source: its title as the headline, its rating as the status,
+  // the three beats with guidance in square brackets, and the source cited in the first.
+  function digestStub(src, digestSettings) {
+    var D = Object.assign(defaults().digest, digestSettings || {}), st = src && src.kind === 'osint' ? src.st : null;
+    var title = st ? clean(st.title) || clean(st.transTitle) : '';
+    // Who reported it: the account for a post or a video, otherwise the outlet.
+    var byAuthor = st && (st.type === 'social' || st.type === 'video');
+    var outlet = st ? (byAuthor ? clean(lines(st.authors)[0]) || clean(st.location) : clean(st.location) || clean(st.publisher) || clean(lines(st.authors)[0])) : '';
+    var when = st ? clean(st.date) : '', status = st ? statusFromRating(st.rating) : '', iso = when.match(/^(\d{4})-(\d\d)-(\d\d)$/);
+    if (iso && +iso[2] >= 1 && +iso[2] <= 12) when = MONTHS[+iso[2] - 1] + ' ' + (+iso[3]) + ', ' + iso[1];
+    title = title.replace(/[{}]/g, '');
+    return [
+      '## ' + (title || '[Headline: say the thing, don\u2019t tease it]') + ' {' + (status || '[Status]') + '}', '',
+      (clean(D.what) || 'What happened') + ': [Two or three sentences' + (outlet ? ': what ' + outlet + (byAuthor ? ' posted' : ' reported') + (when ? (/^\d{4}$/.test(when) ? ' in ' : ' on ') + when : '') : '') + '.] [@' + src.key + ']',
+      (clean(D.why) || 'Why it matters') + ': [A mechanism, not an adjective: who now has an incentive they lacked last week, and to do what?]',
+      (clean(D.watch) || 'Watch for') + ': [One line you could be proven wrong on: a decision, a filing, a deployment, or a date.]'
+    ].join('\n');
+  }
+  // Puts items at the end of the # section with that name, or in a new section at the end.
+  function addToSection(body, sectionName, md) {
+    var text = String(body || '').replace(/\r/g, '').replace(/\s+$/, ''), want = clean(sectionName).toLowerCase();
+    if (!text) return (want ? '# ' + clean(sectionName) + '\n\n' : '') + md + '\n';
+    var ls = text.split('\n'), start = -1;
+    if (want) ls.forEach(function (l, i) { var mm = l.trim().match(/^#\s+(.+?)\s*(?:\{[^{}]*\})?\s*$/); if (start === -1 && mm && clean(plainText(mm[1])).toLowerCase() === want) start = i; });
+    if (start === -1) return text + '\n\n' + (want ? '# ' + clean(sectionName) + '\n\n' : '') + md + '\n';
+    var end = ls.length;
+    for (var j = start + 1; j < ls.length; j++) if (/^#\s/.test(ls[j].trim())) { end = j; break; }
+    var before = ls.slice(0, end), after = ls.slice(end);
+    while (before.length && !before[before.length - 1].trim()) before.pop();
+    return before.join('\n') + '\n\n' + md + '\n' + (after.length ? '\n' + after.join('\n') + '\n' : '');
+  }
+  // The # section names in a digest's items, in order.
+  function digestSections(body) { return digestOutline({ meta: { kind: 'digest' }, body: body }).sections.map(function (s) { return s.plain; }).filter(Boolean); }
+
   // ------------------------------------------------------------------ project files
   function projectFile(doc) { return JSON.stringify({ app: 'White Paper Builder', format: 1, savedAt: new Date().toISOString(), paper: normalize(doc) }, null, 1) + '\n'; }
   function parseProject(text) {
@@ -1410,7 +1812,8 @@ var WP = (function () {
     chartSvg: chartSvg, plainText: plainText, splitLead: splitLead, importOsintList: importOsintList, keyFor: keyFor, sourceLabel: sourceLabel, projectFile: projectFile, parseProject: parseProject,
     andList: andList, citeNames: citeNames, VISUAL_KINDS: VISUAL_KINDS, MONTHS: MONTHS, PAPER_ACCENT: PAPER_ACCENT, BRIEF_ACCENT: BRIEF_ACCENT, SOURCES_NOTE: SOURCES_NOTE, slug: slug, words: words, invertName: invertName,
     BOOK_ACCENT: BOOK_ACCENT, TRIMS: TRIMS, COVER_LAYOUTS: COVER_LAYOUTS, COVER_FONTS: COVER_FONTS, numberWord: numberWord, roman: roman, setMeasure: setMeasure,
-    coverSvg: coverSvg, coverSize: coverSize, coverFamilies: coverFamilies, epubFiles: epubFiles, epub: epub, zipStore: zipStore, xhtml: xhtml, w3cDate: w3cDate,
+    coverSvg: coverSvg, coverSize: coverSize, coverFamilies: coverFamilies, coverBg: coverBg, epubFiles: epubFiles, epub: epub, zipStore: zipStore, xhtml: xhtml, w3cDate: w3cDate,
+    DIGEST_ACCENT: DIGEST_ACCENT, SECTION_COLORS: SECTION_COLORS, digestStub: digestStub, addToSection: addToSection, keysInList: keysInList, statusFromRating: statusFromRating, digestSections: digestSections, digestOutline: digestOutline,
     OSINT_TYPES: OSINT_TYPES, OSINT_KEYS: OSINT_KEYS, OSINT_TYPE_INFO: OSINT_TYPE_INFO, blankOsint: blankOsint, osintPreview: osintPreview, newOsintSource: newOsintSource, osintListFile: osintListFile, sourceKeyFor: keyFor
   };
 })();

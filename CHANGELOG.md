@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.1.0 — 3 December 2026: Sunday Digest
+
+- **Sunday Digest.** A fourth choice at the top, beside eBook, white paper, and brief: a weekly issue of short items.
+  - `# Name` starts a section, printed as a colored plate. Sections take teal, bronze, indigo, rust, olive, and slate in turn; `# Cyber {#4B4FA3}` chooses a color. A section with no items prints as plain text, for a running thread.
+  - `## Headline {Status}` starts an item, numbered 01, 02, 03 across the issue, with its status under the headline.
+  - Lines starting `What happened:`, `Why it matters:`, and `Watch for:` are the item's three beats. They can sit on lines one after another. The labels can be renamed under Issue.
+  - Each item lists its sources at its foot, numbered and in short form; the full citations are on the Sources page, numbered in order of first citation, as in the brief.
+  - The front page has the nameplate between rules, the volume, number, and date, "This week," and "In this issue" with every item's status. After the items come a watch list of every "Watch for" line, the Sources page, and a colophon with how items are chosen, the publisher, and the ISSN.
+  - Checks: an item with no status, a missing beat, no source cited, leftover [guidance], or more words than the cap set under Issue (150 by default).
+  - **New issue** keeps the digest's name, publisher, colophon, and settings, and moves the number on by one.
+- **Compile items from a source list.** Under Items, open a list file from the OSINT Citation Generator or WOPR's *Export for OSINT Cites*, tick the sources to run, and choose a section. Each becomes an item: the source's title as the headline, a status from its rating's credibility grade (B2 gives Probable), the three beats with guidance, and the source cited. Sources already in the issue are marked and unticked.
+- **Save ePUB** for digests: the front page, one file per section, the watch list, and the sources, with pop-up notes, section colors that survive reading apps, and a cover drawn as a newsprint front page listing the headlines. The issue's name, number, ISSN, sections, and headlines go into the package's details. It passes EPUBCheck 5.2.1 with no errors or warnings.
+
 ## 2.0.1 — 25 November 2026
 
 - **About this tool.** The version number beside the name opens a box with a quick start, what’s new in the last three versions, and where the tool comes from. It opens by itself on a first visit and once after each update.

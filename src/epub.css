@@ -113,3 +113,41 @@ a.nback { text-decoration: none; color: --ACCENT--; font-weight: 600; }
 .au { margin: 0 0 1.4em; }
 .au-name { font-size: 1.25em; margin: 0 0 0.3em; }
 .au p + p { margin-top: 0.6em; }
+
+/* The Sunday Digest: sections, three-beat items, the watch list, and numbered sources. Section
+   colors are written on the elements themselves, so they survive reading apps that drop CSS variables. */
+.digest .tp-title.dg-flag { font-family: "Garamond Display", "Cormorant Garamond", "Garamond Body", Garamond, serif; font-weight: 600; font-size: 2.6em; }
+.digest .copyright { margin-top: 20%; }
+.digest .copyright .dg-lab { margin: 1em 0 0.3em; }
+.dg-sbar { margin: 1em 0 1.2em; padding-top: 0.45em; border-top: 3px solid currentColor; text-align: left; page-break-after: avoid; }
+.face-plex .dg-sname, .dg-sname { margin: 0; font-family: "Plex Sans Cond", "IBM Plex Sans Condensed", "Arial Narrow", sans-serif; font-weight: 700; font-size: 1.25em; line-height: 1.2; letter-spacing: 0.12em; text-transform: uppercase; text-align: left; }
+.dg-sbar i { display: none; }
+.dg-count, .dg-lab, .dg-status, .dg-toc .ts, .dg-toc .st, .dg-wl .ws { font-family: "Plex Mono", "IBM Plex Mono", monospace; font-size: 0.7em; letter-spacing: 0.1em; text-transform: uppercase; }
+.dg-count { display: block; margin-top: 0.3em; }
+.dg-lab { margin: 1.2em 0 0.5em; color: --ACCENT--; font-weight: 700; }
+.dg-note p { margin: 0 0 0.8em; }
+.dg-toc ol { list-style: none; margin: 0; padding: 0; }
+.dg-toc .ts { margin: 1em 0 0.3em; font-weight: 700; }
+.dg-toc .ti { margin: 0.35em 0; }
+.dg-toc .ti a { text-decoration: none; }
+.dg-toc .n, .dg-wl .n, .dg-src .n, .dg-no { font-family: "Plex Mono", "IBM Plex Mono", monospace; font-weight: 700; font-size: 0.85em; margin-right: 0.6em; }
+.dg-toc .st { display: block; margin-left: 2.2em; opacity: 0.75; }
+.dg-item { margin: 0 0 1.8em; padding-left: 0.9em; border-left: 3px solid --ACCENT--; }
+.dg-ihead { margin: 0 0 0.2em; page-break-after: avoid; }
+.face-plex .dg-title, .dg-title { margin: 0.15em 0 0; font-family: "Plex Serif", "IBM Plex Serif", Georgia, serif; font-weight: 600; font-size: 1.2em; line-height: 1.3; letter-spacing: 0; text-transform: none; }
+.dg-status { margin: 0.2em 0 0.8em; opacity: 0.8; }
+.para-block .unit p.beat, .beat { margin: 0 0 0.65em; }
+.beat .bl { margin-right: 0.35em; font-family: "Plex Sans Cond", "IBM Plex Sans Condensed", "Arial Narrow", sans-serif; font-weight: 700; font-size: 0.78em; letter-spacing: 0.1em; text-transform: uppercase; }
+.beat.b-watch { padding-top: 0.4em; border-top: 1px dashed #A8ADA6; }
+.dg-isrc { margin: 0.8em 0 0; padding-top: 0.4em; border-top: 1px solid #CFCAC0; font-size: 0.8em; line-height: 1.45; }
+.dg-isrc .k { margin-right: 0.4em; font-family: "Plex Sans Cond", "IBM Plex Sans Condensed", sans-serif; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.dg-isrc .sn { font-weight: 700; text-decoration: none; }
+.dg-wnote, .dg-snote { font-style: italic; font-size: 0.9em; }
+.dg-wl, .dg-src { list-style: none; margin: 0; padding: 0; }
+.dg-wl li, .dg-src li { margin: 0; padding: 0.5em 0; border-bottom: 1px solid #CFCAC0; }
+.dg-src li { font-size: 0.88em; line-height: 1.45; }
+.dg-src .n { color: --ACCENT--; }
+.dg-src .se { display: inline; overflow-wrap: anywhere; }
+.src-call { font-size: 0.7em; line-height: 0; vertical-align: super; }
+.src-call a { text-decoration: none; color: --ACCENT--; font-weight: 700; }
+.dg-ibody .pull, .dg-ibody .aside { text-indent: 0; }
