@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.2.0 — 5 December 2026: a cover for the Sunday Digest
+
+- **The Cover tab opens for digests**, with five layouts drawn from the issue itself:
+  - **Poster:** a field of color, the nameplate, the lead story's section and status, its headline huge, the other headlines under "Also inside," and the issue number in outline beside them.
+  - **Photo:** a photo to every edge, the nameplate over a shade at the top, and the cover line, its label, and three more headlines over a shade at the foot. The text is white; the highlight color marks the labels.
+  - **Split:** the nameplate on a block of color, a photo below it (or, with no photo, the issue number cut from the highlight color), and the cover line beneath.
+  - **Newsprint:** the front page from 2.1, listing every headline with its status.
+  - **Finished artwork:** an image made elsewhere is the whole cover.
+- **Colors:** six sets to start from (Signal, Klein, Alarm, Phosphor, Ultraviolet, Newsprint), then any field, text, or highlight color.
+- **Text:** any item can be the lead story, or write a cover line and a label of your own. Faces for the nameplate and the cover line, a size for the cover line, and switches for the other headlines and the large issue number.
+- Every layout ends in a stripe in the section colors, each as wide as its section's share of the items.
+- **Printed as the PDF's first page**, edge to edge on Letter with no footer; a switch leaves it out. The ePUB's cover is the same design at 1600 × 2400, and **Save the cover as an image** gives a JPEG for a post.
+- A photo is placed with the same sliders as the eBook cover: across, up and down, zoom, and shade.
+- A check notes a photo layout with no photo.
+
 ## 2.1.0 — 3 December 2026: Sunday Digest
 
 - **Sunday Digest.** A fourth choice at the top, beside eBook, white paper, and brief: a weekly issue of short items.

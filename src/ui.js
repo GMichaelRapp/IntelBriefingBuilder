@@ -184,13 +184,44 @@
   }
 
   // ------------------------------------------------------------------ fields
+  // The digest cover's lead story: one choice per item, read from the items.
+  function fillLeadOptions() {
+    var sel = $('dc-lead'); if (!sel) return;
+    var items = [];
+    WP.digestOutline(doc).sections.forEach(function (s) { s.items.forEach(function (it) { items.push({ n: it.n, plain: it.plain, sec: s.plain }); }); });
+    sel.innerHTML = '<option value="0">The first item' + (items[0] ? ': ' + esc(items[0].plain) : '') + '</option>' + items.slice(1).map(function (it) {
+      return '<option value="' + it.n + '">' + (it.n < 10 ? '0' : '') + it.n + ' \u00B7 ' + esc(it.plain) + (it.sec ? ' (' + esc(it.sec) + ')' : '') + '</option>';
+    }).join('');
+    var want = String(doc.digest && doc.digest.cover ? doc.digest.cover.lead || 0 : 0);
+    sel.value = sel.querySelector('option[value="' + want + '"]') ? want : '0';
+  }
+  // The digest cover's color sets, each a button that sets the field, text, and highlight.
+  function paintPalettes() {
+    var box = $('dcPalettes'); if (!box || !doc.digest) return;
+    var C = WP.normalize(doc).digest.cover;
+    box.innerHTML = Object.keys(WP.DIGEST_PALETTES).map(function (k) {
+      var P = WP.DIGEST_PALETTES[k], on = P.bg.toLowerCase() === C.bg.toLowerCase() && P.ink.toLowerCase() === C.ink.toLowerCase() && P.hi.toLowerCase() === C.hi.toLowerCase();
+      return '<button type="button" class="swatch" data-pal="' + k + '" aria-pressed="' + on + '"><i style="background:linear-gradient(90deg,' + P.bg + ' 0 50%,' + P.hi + ' 50% 75%,' + P.ink + ' 75%)"></i>' + esc(P.name) + '</button>';
+    }).join('');
+  }
+  $('dcPalettes').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-pal]'); if (!b) return;
+    var P = WP.DIGEST_PALETTES[b.getAttribute('data-pal')];
+    doc.digest = WP.normalize(doc).digest;
+    doc.digest.cover.bg = P.bg; doc.digest.cover.ink = P.ink; doc.digest.cover.hi = P.hi;
+    ['dc-bg', 'dc-ink', 'dc-hi'].forEach(function (i) { $(i).value = doc.digest.cover[i.slice(3)]; });
+    paintCover(); changed(true);
+  });
   function fillFields() {
+    if (doc.meta.kind === 'digest') doc.digest = WP.normalize(doc).digest;
+    fillLeadOptions();
     Array.prototype.forEach.call(document.querySelectorAll('[data-k]'), function (el) {
       var v = get(el.getAttribute('data-k'));
       if (el.type === 'checkbox') el.checked = !!v;
       else if (el.type === 'color') el.value = /^#[0-9a-f]{6}$/i.test(v || '') ? v : ACCENTS[doc.meta.kind] || WP.PAPER_ACCENT;
       else el.value = v == null ? '' : v;
     });
+    fillLeadOptions();
     $('coverInfo').textContent = doc.meta.coverImage ? 'Image chosen.' : 'No image.';
     $('bcoverInfo').textContent = doc.meta.coverImage ? 'Photo chosen.' : 'No photo yet.';
     $('ccoverInfo').textContent = doc.meta.coverImage ? 'Image chosen.' : 'No image yet.';
@@ -202,7 +233,7 @@
       put(el.getAttribute('data-k'), el.type === 'checkbox' ? el.checked : el.type === 'range' || el.type === 'number' ? (el.value === '' ? 0 : +el.value) : el.value);
       // Duplicate fields (the same value under two kinds) stay in step.
       Array.prototype.forEach.call(document.querySelectorAll('[data-k="' + el.getAttribute('data-k') + '"]'), function (o) { if (o !== el && o.type !== 'checkbox') o.value = el.value; });
-      if (/^book\.cover\.|^meta\.(title|subtitle|publisher|accent|coverImage)$|^book\.trim$/.test(el.getAttribute('data-k'))) paintCover();
+      if (/^book\.cover\.|^digest\.|^meta\.(title|subtitle|publisher|accent|coverImage|number|date|site)$|^book\.trim$/.test(el.getAttribute('data-k'))) paintCover();
       changed(el.type === 'checkbox' || el.tagName === 'SELECT' || el.type === 'color');
     });
     if (el.hasAttribute('data-cite')) el.addEventListener('focus', function () { lastTarget = el; });
@@ -469,12 +500,13 @@
       doc.meta.coverImage = u; $('coverFile').value = '';
       $('coverInfo').textContent = 'Image chosen.'; $('bcoverInfo').textContent = 'Photo chosen.'; $('ccoverInfo').textContent = 'Image chosen.';
       var im = new Image();
-      im.onload = function () { Object.assign(doc.book.cover, { imgW: im.naturalWidth, imgH: im.naturalHeight, focusX: 50, focusY: 50, zoom: 100 }); fillFields(); changed(true); };
-      im.onerror = function () { doc.book.cover.imgW = doc.book.cover.imgH = 0; fillFields(); changed(true); };
+      doc.digest = WP.normalize(doc).digest;
+      im.onload = function () { [doc.book.cover, doc.digest.cover].forEach(function (c) { Object.assign(c, { imgW: im.naturalWidth, imgH: im.naturalHeight, focusX: 50, focusY: 50, zoom: 100 }); }); fillFields(); changed(true); };
+      im.onerror = function () { doc.book.cover.imgW = doc.book.cover.imgH = doc.digest.cover.imgW = doc.digest.cover.imgH = 0; fillFields(); changed(true); };
       im.src = u;
     });
   });
-  function clearCover() { doc.meta.coverImage = ''; doc.book.cover.imgW = doc.book.cover.imgH = 0; $('coverInfo').textContent = 'No image.'; $('bcoverInfo').textContent = 'No photo yet.'; $('ccoverInfo').textContent = 'No image yet.'; paintCover(); changed(true); }
+  function clearCover() { doc.meta.coverImage = ''; doc.book.cover.imgW = doc.book.cover.imgH = 0; if (doc.digest && doc.digest.cover) doc.digest.cover.imgW = doc.digest.cover.imgH = 0; $('coverInfo').textContent = 'No image.'; $('bcoverInfo').textContent = 'No photo yet.'; $('ccoverInfo').textContent = 'No image yet.'; paintCover(); changed(true); }
   $('coverClear').addEventListener('click', clearCover);
   $('ccoverPick').addEventListener('click', function () { $('coverFile').click(); });
   $('ccoverClear').addEventListener('click', clearCover);
@@ -483,11 +515,20 @@
   var measureCtx = document.createElement('canvas').getContext('2d');
   function measure(text, font) { measureCtx.font = font; return measureCtx.measureText(text).width; }
   function paintCover() {
-    if (!doc || doc.meta.kind !== 'book') return;
+    if (!doc || (doc.meta.kind !== 'book' && doc.meta.kind !== 'digest')) return;
     var box = $('coverPreview'); if (!box) return;
     box.innerHTML = WP.coverSvg(doc, { idPrefix: 'cvp', measure: measure });
+    if (doc.meta.kind === 'digest') {
+      var DC = WP.normalize(doc).digest.cover, pic = DC.layout === 'photo' || DC.layout === 'split' || DC.layout === 'art';
+      paintPalettes(); fillLeadOptions();
+      Array.prototype.forEach.call(document.querySelectorAll('.sliders input'), function (r) { r.disabled = !doc.meta.coverImage && !/\.shade$/.test(r.getAttribute('data-k')); });
+      $('coverHint').textContent = DC.layout === 'art' ? 'The image is used as it is, with no text over it: make sure it carries the nameplate. An upright image of 1600 × 2400 pixels fits the ePUB; the PDF trims it to a Letter page.'
+        : (pic ? (doc.meta.coverImage ? 'Drag the sliders to place the photo.' : 'This layout wants a photo: choose one above. Until then it shows the field color.') : 'The poster and newsprint layouts need no photo.')
+          + ' The preview is the ePUB’s shape; the PDF’s cover is the same design on a Letter page.';
+      return;
+    }
     var art = doc.book.cover.layout === 'art';
-    Array.prototype.forEach.call(document.querySelectorAll('.sliders input'), function (r) { r.disabled = !doc.meta.coverImage && r.getAttribute('data-k') !== 'book.cover.shade'; });
+    Array.prototype.forEach.call(document.querySelectorAll('.sliders input'), function (r) { r.disabled = !doc.meta.coverImage && !/\.shade$/.test(r.getAttribute('data-k')); });
     $('coverHint').textContent = art ? 'The image is used as it is, with no text over it: make sure it carries the title. An upright image about 1600 × ' + WP.coverSize(doc).h + ' pixels fits this page size exactly.'
       : 'Drag the sliders to place the image. For a finished cover made elsewhere, choose the last layout. An upright image about 1600 × ' + WP.coverSize(doc).h + ' pixels fits this page size best.';
   }
@@ -523,7 +564,7 @@
     setStatus('Drawing the cover…');
     coverJpeg().then(function (bytes) {
       if (!bytes) { setStatus('This browser would not draw the cover as an image. Try Chrome or Edge.', true); return; }
-      var name = (WP.slug(String(doc.meta.title || 'book').replace(/[\[\]]/g, '')).slice(0, 60) || 'book') + '-cover.jpg';
+      var name = (doc.meta.kind === 'digest' ? WP.slug(String(doc.digest.name || 'digest').replace(/[\[\]]/g, '') + '-no-' + (doc.meta.number || '')).slice(0, 60) || 'digest' : WP.slug(String(doc.meta.title || 'book').replace(/[\[\]]/g, '')).slice(0, 60) || 'book') + '-cover.jpg';
       giveFile(name, bytes, 'image/jpeg').then(function (ok) { setStatus(ok ? 'Saved ' + name + '.' : 'The file could not be saved from this view.', !ok); });
     });
   });

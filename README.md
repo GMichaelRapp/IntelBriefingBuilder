@@ -117,13 +117,14 @@ Choose **Sunday Digest** at the top. A digest is a weekly issue of short items, 
 
 An issue has these parts:
 
+- a cover, designed under **Cover** (see [The digest's cover](#the-digests-cover))
 - a front page: the volume, number, and date; the nameplate between rules; a line under it; "This week," a few sentences on what the items have in common; and "In this issue," every item listed under its section, with its status
 - the sections, each opening with a colored plate, and their numbered items: headline, status, the three beats, and the item's sources at its foot
 - a watch list: every item's "Watch for" line, gathered to check against later issues
 - the Sources page, numbered in order of first citation, as in the brief
 - a colophon: how items are chosen, who publishes the digest, and the ISSN
 
-The tabs are **Issue** (name, volume, number, date, "This week," the beat labels, the word cap, the back page, and the accent color), **Items**, **Visuals**, and **Sources**.
+The tabs are **Issue** (name, volume, number, date, "This week," the beat labels, the word cap, the back page, and the accent color), **Cover**, **Items**, **Visuals**, and **Sources**.
 
 ### Writing the items
 
@@ -152,13 +153,33 @@ Under **Items**, open **Compile items from a source list**:
 
 Each source becomes an item at the end of that section: its title as the headline, a status from the credibility grade of its rating (B2 gives Probable, A1 Confirmed), the three beats with guidance in square brackets, and the source cited in the first beat. Write the beats over the guidance; the checks list what is left.
 
+### The digest's cover
+
+The **Cover** tab designs the digest's cover. It prints as the PDF's first page, edge to edge on a Letter page with no footer (a switch leaves it out), and it is the ePUB's cover, at 1600 × 2400. **Save the cover as an image** gives a JPEG for a Substack post.
+
+| Layout | What it does |
+|---|---|
+| Poster | A field of color: the nameplate, the lead story's section and status, its headline huge, the other headlines under "Also inside," and the issue number in outline beside them |
+| Photo | A photo to every edge: the nameplate over a shade at the top, the cover line and three more headlines over a shade at the foot, in white |
+| Split | The nameplate on a block of color, a photo below it, and the cover line beneath. With no photo, the issue number is cut out of the highlight color. |
+| Newsprint | A newspaper front page listing every headline with its status |
+| Finished artwork | An image made elsewhere is the whole cover, with no text over it |
+
+- **Colors:** pick a set (Signal, Klein, Alarm, Phosphor, Ultraviolet, Newsprint), then change the field, text, or highlight color.
+- **Lead story:** the first item, or any other. Its headline is the cover line unless you write one of your own; its section is the label above it unless you write one.
+- **Faces:** Cormorant Garamond, EB Garamond, IBM Plex Sans Condensed, or IBM Plex Mono for the nameplate and for the cover line; a cover line in Plex is set in capitals. A slider sizes the cover line.
+- **Switches:** list the other headlines; show the issue number large.
+- **Photo:** choose an image and place it with the sliders (across, up and down, zoom, shade), as for the eBook cover.
+
+Every layout ends in a stripe in the section colors, each as wide as its section's share of the items.
+
 ### The next issue
 
 **New issue** starts the next one from the template, keeping the digest's name, volume, line under the nameplate, beat labels, publisher, website, colophon, ISSN, and accent, and moving the number on by one.
 
 ### The digest's ePUB
 
-**Save ePUB** makes an EPUB 3 package that passes EPUBCheck with no errors or warnings. It has a cover drawn as a newsprint front page listing the headlines and their statuses, a title page, a colophon, "This Week" with the issue's contents, one file per section, the watch list, and the sources. Notes are pop-ups at the end of their section; source numbers link to the sources. Its details name the digest as a series, with the issue number, and list the sections as subjects and the headlines in the description.
+**Save ePUB** makes an EPUB 3 package that passes EPUBCheck with no errors or warnings. It has the cover designed under **Cover**, a title page, a colophon, "This Week" with the issue's contents, one file per section, the watch list, and the sources. Notes are pop-ups at the end of their section; source numbers link to the sources. Its details name the digest as a series, with the issue number, and list the sections as subjects and the headlines in the description.
 
 ## Editing sources
 

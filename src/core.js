@@ -427,6 +427,15 @@ var WP = (function () {
   // The Sunday Digest: each # section takes the next of these colors, unless its heading names one: # Cyber {#4B4FA3}.
   var SECTION_COLORS = ['#1F6F6A', '#9A6524', '#4B4FA3', '#A3402A', '#5D6B2F', '#4D5B6A'];
   var DIGEST_COVER = { w: 1600, h: 2400, bg: '#F4F2EC', ink: '#16191C' };
+  // Color sets for the digest's cover: the field, the text, and the highlight.
+  var DIGEST_PALETTES = {
+    signal: { name: 'Signal', bg: '#FFD23F', ink: '#14161A', hi: '#E4352A' },
+    klein: { name: 'Klein', bg: '#1C3FAA', ink: '#FFFFFF', hi: '#FFD23F' },
+    alarm: { name: 'Alarm', bg: '#E4352A', ink: '#FFFFFF', hi: '#14161A' },
+    phosphor: { name: 'Phosphor', bg: '#0E1116', ink: '#F4F2EC', hi: '#39E58C' },
+    ultraviolet: { name: 'Ultraviolet', bg: '#2B0F5E', ink: '#FFFFFF', hi: '#FF4FD8' },
+    newsprint: { name: 'Newsprint', bg: '#F4F2EC', ink: '#16191C', hi: '#1C3FAA' }
+  };
   // eBook page sizes, in inches, with the page margins and text size that suit each (px at 96 per inch).
   var TRIMS = {
     '6x9': { w: 6, h: 9, label: '6 × 9 in, trade paperback', m: [62, 52, 70, 64], fs: 15, lh: 22.5 },
@@ -476,7 +485,11 @@ var WP = (function () {
       // accent, and the source numbers in the text are shared with the others, under meta.
       digest: {
         name: '', volume: '', tagline: '', intro: '', method: '', issn: '',
-        what: 'What happened', why: 'Why it matters', watch: 'Watch for', cap: 150, watchList: true
+        what: 'What happened', why: 'Why it matters', watch: 'Watch for', cap: 150, watchList: true,
+        // The cover: a layout, three colors, the faces, the lead story or a cover line of your
+        // own, and the photo's placement. Printed as the PDF's first page when inPdf is set.
+        cover: { layout: 'poster', bg: '#FFD23F', ink: '#14161A', hi: '#E4352A', font: 'display', lineFont: 'sans', scale: 100, lead: 0, line: '', kicker: '',
+          showList: true, showNumber: true, inPdf: true, shade: 70, focusX: 50, focusY: 50, zoom: 100, imgW: 0, imgH: 0 }
       },
       visuals: [], sources: []
     };
@@ -492,6 +505,21 @@ var WP = (function () {
     var dg = doc.digest && typeof doc.digest === 'object' ? doc.digest : {};
     Object.keys(d.digest).forEach(function (f) {
       var want = typeof d.digest[f], v = dg[f];
+      if (f === 'cover') {
+        var dc = v && typeof v === 'object' ? v : {};
+        Object.keys(d.digest.cover).forEach(function (g) {
+          var w2 = typeof d.digest.cover[g], x = dc[g];
+          if (w2 === 'number' && x !== '' && x !== null && isFinite(+x)) d.digest.cover[g] = +x;
+          else if (typeof x === w2) d.digest.cover[g] = x;
+        });
+        var DC = d.digest.cover;
+        if (['poster', 'photo', 'split', 'newsprint', 'art'].indexOf(DC.layout) === -1) DC.layout = 'poster';
+        ['bg', 'ink', 'hi'].forEach(function (g) { if (!/^#[0-9a-f]{6}$/i.test(DC[g])) DC[g] = DIGEST_PALETTES.signal[g]; });
+        if (!COVER_FONTS[DC.font]) DC.font = 'display';
+        if (!COVER_FONTS[DC.lineFont]) DC.lineFont = 'sans';
+        DC.scale = Math.max(50, Math.min(150, DC.scale)); DC.zoom = Math.max(100, Math.min(300, DC.zoom));
+        return;
+      }
       if (want === 'number' && v !== '' && v !== null && isFinite(+v)) d.digest[f] = Math.max(0, Math.round(+v));
       else if (typeof v === want) d.digest[f] = v;
     });
@@ -1223,7 +1251,9 @@ var WP = (function () {
       if (opts.measure || MEASURE) { try { var w100 = (opts.measure || MEASURE)(name, '600 100px "Garamond Display"'); if (w100 > 0) flagSize = Math.floor(100 * 612 / w100); } catch (e) { flagSize = 92; } }
       else flagSize = Math.floor(612 / (Math.max(8, name.length) * 0.41));
       flagSize = Math.max(44, Math.min(132, flagSize));
-      var front = '<section class="dg-front">'
+      var coverPage = D.cover.inPdf ? '<section class="dg-cover">' + digestCoverSvg(doc, { page: true, measure: opts.measure || MEASURE, idPrefix: 'dgp' }) + '</section>' : '';
+      if (['photo', 'split', 'art'].indexOf(D.cover.layout) !== -1 && !safeImage(m.coverImage)) problem('note', 'The cover has no photo yet. Choose one under Cover, or pick the poster or newsprint layout.', 'cover');
+      var front = coverPage + '<section class="dg-front">'
         + '<div class="dg-strip"><span>' + esc(issueLine) + '</span><span>' + esc(dateTxt) + '</span><span>' + esc(pub || site) + '</span></div>'
         + '<h1 class="dg-flag" style="font-size:' + flagSize + 'px">' + esc(name) + '</h1>'
         + (tagline ? '<p class="dg-tag">' + tagline + '</p>' : '')
@@ -1441,9 +1471,9 @@ var WP = (function () {
       + (o.fontCss || defs.length ? '<defs>' + (o.fontCss ? '<style>' + o.fontCss + '<\/style>' : '') + defs.join('') + '</defs>' : '') + out.join('') + '</svg>';
   }
   function coverSize(input) { var d = normalize(input); if (d.meta.kind === 'digest') return { w: DIGEST_COVER.w, h: DIGEST_COVER.h }; var T = TRIMS[d.book.trim]; return { w: 1600, h: Math.round(1600 * T.h / T.w) }; }
-  function coverBg(input) { var d = normalize(input); return d.meta.kind === 'digest' ? DIGEST_COVER.bg : d.book.cover.bg; }
+  function coverBg(input) { var d = normalize(input); return d.meta.kind === 'digest' ? d.digest.cover.bg : d.book.cover.bg; }
   // The faces a cover uses, so the page can embed just those when it draws the cover as an image.
-  function coverFamilies(input) { var d = normalize(input); if (d.meta.kind === 'digest') return ['Garamond Display', 'Garamond Body', 'Plex Mono']; var F = COVER_FONTS[d.book.cover.font]; return F.family === F.small ? [F.family] : [F.family, F.small]; }
+  function coverFamilies(input) { var d = normalize(input); if (d.meta.kind === 'digest') return ['Garamond Display', 'Garamond Body', 'Plex Mono', 'Plex Sans Cond']; var F = COVER_FONTS[d.book.cover.font]; return F.family === F.small ? [F.family] : [F.family, F.small]; }
 
   // ------------------------------------------------------------------ the Sunday Digest's cover, for reading apps
   // Its sections and items, read from the markup as the renderer reads them: the colors come out the same.
@@ -1460,80 +1490,265 @@ var WP = (function () {
     });
     return { name: clean(D.name) ? plainText(D.name) : 'The Sunday Digest', sections: secs };
   }
-  // A newsprint front page, 1600 × 2400: the nameplate, the issue and date, and the issue's headlines.
+  // The digest's cover, 1600 px wide: 2400 tall for the ePUB, or US Letter's shape (o.page)
+  // for the PDF's first page. Five layouts, all drawn from the issue itself: the nameplate,
+  // the volume, number, and date, a lead story (or a cover line of your own), the rest of the
+  // headlines, and a stripe in the section colors.
+  //   poster     a field of color, the cover line huge, the issue number in outline behind it
+  //   photo      a photo to every edge, the nameplate over the top, the cover line over the foot
+  //   split      the nameplate on a block of color, a photo below it, the cover line beneath
+  //   newsprint  a newspaper front page listing every headline
+  //   art        a finished image is the whole cover
   function digestCoverSvg(input, o) {
     o = o || {};
-    var doc = normalize(input), m = doc.meta, D = doc.digest, out = [], W = DIGEST_COVER.w, H = DIGEST_COVER.h, mx = 120, maxW = W - 2 * mx;
-    var accent = /^#[0-9a-f]{6}$/i.test(m.accent) ? m.accent : DIGEST_ACCENT, ink = DIGEST_COVER.ink, measure = o.measure || MEASURE;
-    var CW = { 'Garamond Display': 0.44, 'Garamond Body': 0.47, 'Plex Mono': 0.6 };
-    var CSS = { 'Garamond Display': COVER_FONTS.display.css, 'Garamond Body': COVER_FONTS.serif.css, 'Plex Mono': COVER_FONTS.mono.css };
-    function width(text, size, fam, weight, italic, ls) {
+    var doc = normalize(input), m = doc.meta, D = doc.digest, C = D.cover, out = [], defs = [];
+    var W = DIGEST_COVER.w, H = o.page ? Math.round(W * 11 / 8.5) : DIGEST_COVER.h, mx = 110, maxW = W - 2 * mx;
+    var measure = o.measure || MEASURE, id = o.idPrefix || 'dgc', img = safeImage(m.coverImage), layout = C.layout;
+    if (layout === 'art' && !img) layout = 'poster';
+    var bg = C.bg, ink = C.ink, hi = C.hi, white = '#FFFFFF', dark = '#0C0D0F';
+    var NF = COVER_FONTS[C.font] || COVER_FONTS.display, LF = COVER_FONTS[C.lineFont] || COVER_FONTS.sans;
+    var CW = { 'Garamond Display': 0.44, 'Garamond Body': 0.47, 'Plex Mono': 0.6, 'Plex Sans Cond': 0.47 };
+    var CSS = { 'Garamond Display': COVER_FONTS.display.css, 'Garamond Body': COVER_FONTS.serif.css, 'Plex Mono': COVER_FONTS.mono.css, 'Plex Sans Cond': COVER_FONTS.sans.css };
+    function width(t, size, fam, weight, ls) {
       var w = null;
-      if (measure) { try { w = measure(text, (italic ? 'italic ' : '') + weight + ' ' + size + 'px "' + fam + '"'); } catch (e) { w = null; } }
-      if (w === null || !isFinite(w)) w = text.length * size * CW[fam] * (fam !== 'Plex Mono' && text === text.toUpperCase() && /[A-Z]/.test(text) ? 1.25 : 1);
-      return w + Math.max(0, text.length - 1) * (ls || 0) * size;
+      if (measure) { try { w = measure(t, weight + ' ' + size + 'px "' + fam + '"'); } catch (e) { w = null; } }
+      if (w === null || !isFinite(w)) w = t.length * size * (CW[fam] || 0.5) * (fam !== 'Plex Mono' && t === t.toUpperCase() && /[A-Z]/.test(t) ? 1.25 : 1);
+      return w + Math.max(0, t.length - 1) * (ls || 0) * size;
     }
-    function wrap(text, size, fam, weight, italic, max) {
-      var ws = clean(text).split(' '), ls = [], line = '';
-      ws.forEach(function (w) { var t = line ? line + ' ' + w : w; if (line && width(t, size, fam, weight, italic) > max) { ls.push(line); line = w; } else line = t; });
-      if (line) ls.push(line);
-      return ls;
+    function wrap(t, size, fam, weight, ls, max) {
+      var ws = clean(t).split(' '), lines2 = [], line2 = '';
+      ws.forEach(function (w) { var tt = line2 ? line2 + ' ' + w : w; if (line2 && width(tt, size, fam, weight, ls) > max) { lines2.push(line2); line2 = w; } else line2 = tt; });
+      if (line2) lines2.push(line2);
+      return lines2;
     }
-    function text(x, y, s, size, fam, weight, o2) {
+    function balanced(t, size, fam, weight, ls, max) {
+      var first = wrap(t, size, fam, weight, ls, max), lo = max * 0.45, top = max;
+      if (first.length < 2) return first;
+      for (var k = 0; k < 12; k++) { var mid = (lo + top) / 2; if (wrap(t, size, fam, weight, ls, mid).length <= first.length) top = mid; else lo = mid; }
+      return wrap(t, size, fam, weight, ls, top);
+    }
+    // The largest size, from start down, at which the text takes no more than maxLines lines.
+    function fit(t, F, ls, max, maxLines, start, min) {
+      var size = start, got;
+      for (; size > min; size = Math.round(size * 0.95)) {
+        got = wrap(t, size, F.family, F.weight, ls, max);
+        if (got.length <= maxLines && got.every(function (l) { return width(l, size, F.family, F.weight, ls) <= max; })) break;
+      }
+      return { size: size, lines: balanced(t, size, F.family, F.weight, ls, max) };
+    }
+    function shorten(t, size, fam, weight, max) {
+      for (var k = 0; k < 40 && /\s/.test(t) && width(t, size, fam, weight, 0) > max; k++) t = t.replace(/\s+\S*$/, '') + '…';
+      return t;
+    }
+    function text(x, y, s, size, css, weight, o2) {
       o2 = o2 || {};
-      out.push('<text x="' + x + '" y="' + y.toFixed(1) + '"' + (o2.anchor ? ' text-anchor="' + o2.anchor + '"' : '') + ' font-family="' + esc(CSS[fam]) + '" font-size="' + size + '" font-weight="' + weight + '"'
-        + (o2.italic ? ' font-style="italic"' : '') + (o2.ls ? ' letter-spacing="' + (o2.ls * size).toFixed(1) + '"' : '') + ' fill="' + (o2.fill || ink) + '"' + (o2.op ? ' fill-opacity="' + o2.op + '"' : '') + '>' + esc(s) + '</text>');
+      out.push('<text x="' + Math.round(x) + '" y="' + y.toFixed(1) + '"' + (o2.anchor ? ' text-anchor="' + o2.anchor + '"' : '') + ' font-family="' + esc(css) + '" font-size="' + size + '" font-weight="' + weight + '"'
+        + (o2.italic ? ' font-style="italic"' : '') + (o2.ls ? ' letter-spacing="' + (o2.ls * size).toFixed(1) + '"' : '')
+        + (o2.stroke ? ' fill="none" stroke="' + o2.stroke + '" stroke-width="' + (o2.sw || 8) + '"' : ' fill="' + (o2.fill || ink) + '"')
+        + (o2.op ? (o2.stroke ? ' stroke-opacity="' : ' fill-opacity="') + o2.op + '"' : '') + '>' + esc(s) + '</text>');
     }
+    function rect(x, y, w, h, fill, op) { out.push('<rect x="' + Math.round(x) + '" y="' + Math.round(y) + '" width="' + Math.round(w) + '" height="' + Math.round(h) + '" fill="' + fill + '"' + (op !== undefined && op < 1 ? ' fill-opacity="' + op + '"' : '') + '/>'); }
+    function picture(x, y, w, h) {
+      var cid = id + '-clip' + defs.length, href = ' href="' + img + '" xlink:href="' + img + '"';
+      defs.push('<clipPath id="' + cid + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/></clipPath>');
+      if (C.imgW > 0 && C.imgH > 0) {
+        var s = Math.max(w / C.imgW, h / C.imgH) * C.zoom / 100, dw = C.imgW * s, dh = C.imgH * s;
+        out.push('<image clip-path="url(#' + cid + ')" x="' + (x + (w - dw) * C.focusX / 100).toFixed(1) + '" y="' + (y + (h - dh) * C.focusY / 100).toFixed(1) + '" width="' + dw.toFixed(1) + '" height="' + dh.toFixed(1) + '" preserveAspectRatio="none"' + href + '/>');
+      } else out.push('<image clip-path="url(#' + cid + ')" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid slice"' + href + '/>');
+    }
+    function fade(y0, y1, from, to, n) {
+      var gid = id + '-fade' + n;
+      defs.push('<linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + dark + '" stop-opacity="' + from.toFixed(2) + '"/><stop offset="1" stop-color="' + dark + '" stop-opacity="' + to.toFixed(2) + '"/></linearGradient>');
+      out.push('<rect y="' + Math.round(y0) + '" width="' + W + '" height="' + Math.round(y1 - y0) + '" fill="url(#' + gid + ')"/>');
+    }
+    // A label on a filled block; returns its width.
+    function chip(x, y, label, fill, color, size) {
+      var w = width(label, size, 'Plex Mono', 700, 0.12) + size * 1.1, h = size * 1.75;
+      rect(x, y, w, h, fill);
+      text(x + size * 0.55, y + h / 2 + size * 0.36, label, size, CSS['Plex Mono'], 700, { ls: 0.12, fill: color });
+      return w;
+    }
+    // A bar split among the sections, each as wide as its share of the items.
+    function stripe(x, y, w, h) {
+      var secs = ol.sections.filter(function (s) { return s.items.length; }), total = secs.reduce(function (a, s) { return a + s.items.length; }, 0);
+      if (!total) { rect(x, y, w, h, hi); return; }
+      var at = x;
+      secs.forEach(function (s, i) { var sw = i === secs.length - 1 ? x + w - at : Math.round(w * s.items.length / total); rect(at, y, sw, h, s.color); at += sw; });
+    }
+    // The nameplate, one line if it can be large enough, else two; returns the y below it.
+    function plate(y, max, color, mid, cap) {
+      var F = NF, size = Math.min(cap, Math.floor(max * 100 / width(name, 100, F.family, F.weight, 0))), lines2 = [name];
+      if (size < 160 && name.indexOf(' ') !== -1) {
+        var ws = name.split(' '), best = null;
+        for (var k = 1; k < ws.length; k++) { var a = ws.slice(0, k).join(' '), b = ws.slice(k).join(' '), wm = Math.max(width(a, 100, F.family, F.weight, 0), width(b, 100, F.family, F.weight, 0)); if (!best || wm < best.w) best = { w: wm, l: [a, b] }; }
+        lines2 = best.l; size = Math.min(cap, Math.floor(max * 100 / best.w));
+      }
+      lines2.forEach(function (l) { y += size * 0.86; text(mid ? W / 2 : mx, y, l, size, F.css, F.weight, { anchor: mid ? 'middle' : '', fill: color }); y += size * 0.12; });
+      return y;
+    }
+    function strip(y, color) {
+      if (issue) text(mx, y, issue, 34, CSS['Plex Mono'], 600, { ls: 0.1, fill: color });
+      if (dateTxt) text(W - mx, y, dateTxt, 34, CSS['Plex Mono'], 600, { ls: 0.1, fill: color, anchor: 'end' });
+    }
+    // The cover line: set in capitals when its face is a sans or mono.
+    function coverLine(max, maxLines, start) {
+      var t = LF === COVER_FONTS.sans || LF === COVER_FONTS.mono ? line.toUpperCase() : line;
+      var f = fit(t, LF, 0, max, maxLines, Math.round(start * C.scale / 100), 48);
+      f.lh = Math.round(f.size * (LF.lh - 0.06));
+      return f;
+    }
+    function drawLines(f, x, y, color) { f.lines.forEach(function (l, i) { text(x, y + f.size * 0.8 + i * f.lh, l, f.size, LF.css, LF.weight, { fill: color }); }); return y + f.lines.length * f.lh; }
+    // The other headlines: a number on its section's color and the headline, as many as fit.
+    function list(x, y, bottom, max, color, size, maxLines2) {
+      var shown = 0, lh = Math.round(size * 1.18);
+      for (var i = 0; i < others.length; i++) {
+        var it = others[i], hl = wrap(it.plain, size, 'Plex Sans Cond', 600, 0, max - 110);
+        if (hl.length > maxLines2) { hl = hl.slice(0, maxLines2); hl[maxLines2 - 1] = hl[maxLines2 - 1].replace(/\s+\S*$/, '') + '…'; }
+        var need = hl.length * lh + 26, bh = Math.min(72, hl.length * lh);
+        // Leave room for the "more inside" line if any headline would be left out.
+        if (y + need > bottom - (i < others.length - 1 ? lh : 0)) break;
+        rect(x, y + 4, 72, bh, it.color);
+        text(x + 36, y + 4 + bh / 2 + 13, pad2(it.n), 36, CSS['Plex Mono'], 700, { anchor: 'middle', fill: white });
+        hl.forEach(function (l, j) { text(x + 100, y + size * 0.82 + j * lh, l, size, CSS['Plex Sans Cond'], 600, { fill: color }); });
+        y += need; shown++;
+      }
+      if (shown < others.length && y + lh <= bottom) { text(x + 100, y + size * 0.8, '+ ' + (others.length - shown) + ' more inside', Math.round(size * 0.8), CSS['Garamond Body'], 400, { italic: true, fill: color, op: 0.85 }); y += lh; }
+      return y;
+    }
+    function bigNumber(x, y, size, maxWidth, o2) {
+      while (size > 160 && width(numeral, size, 'Plex Sans Cond', 700, -0.02) > maxWidth) size = Math.round(size * 0.92);
+      text(x, y, numeral, size, CSS['Plex Sans Cond'], 700, Object.assign({ ls: -0.02 }, o2));
+    }
+
     var ol = digestOutline(doc), name = ol.name, no = clean(m.number), vol = clean(D.volume);
-    var issue = [vol ? 'Vol. ' + vol : '', no ? 'No. ' + no : ''].filter(Boolean).join(' \u00B7 ').toUpperCase(), dateTxt = clean(m.date).toUpperCase();
-    out.push('<rect width="' + W + '" height="' + H + '" fill="' + DIGEST_COVER.bg + '"/>');
-    // The strip above the nameplate.
-    var y = 150;
-    if (issue) text(mx, y, issue, 34, 'Plex Mono', 500, { ls: 0.08 });
-    if (dateTxt) text(W - mx, y, dateTxt, 34, 'Plex Mono', 500, { ls: 0.08, anchor: 'end' });
-    out.push('<rect x="' + mx + '" y="' + (y + 26) + '" width="' + maxW + '" height="3" fill="' + ink + '"/>');
-    // The nameplate: one line if it is large enough, otherwise two, balanced.
-    var fam = 'Garamond Display', one = Math.min(270, Math.floor(maxW * 100 / width(name, 100, fam, 600))), lines = [name], size = one;
-    if (one < 170 && name.indexOf(' ') !== -1) {
-      var wsN = name.split(' '), best = null;
-      for (var k = 1; k < wsN.length; k++) { var a = wsN.slice(0, k).join(' '), b = wsN.slice(k).join(' '), wmax = Math.max(width(a, 100, fam, 600), width(b, 100, fam, 600)); if (!best || wmax < best.w) best = { w: wmax, l: [a, b] }; }
-      lines = best.l; size = Math.min(270, Math.floor(maxW * 100 / best.w));
+    var issue = [vol ? 'Vol. ' + vol : '', no ? 'No. ' + no : ''].filter(Boolean).join(' · ').toUpperCase(), dateTxt = clean(m.date).toUpperCase();
+    var items = [];
+    ol.sections.forEach(function (s) { s.items.forEach(function (it) { items.push({ n: it.n, plain: it.plain, status: it.status && !/^\[/.test(it.status) ? it.status : '', color: s.color, sec: s.plain }); }); });
+    var lead = items.filter(function (it) { return it.n === C.lead; })[0] || items[0] || null;
+    var others = items.filter(function (it) { return it !== lead; });
+    var line = clean(C.line) ? plainText(C.line) : lead ? lead.plain : name;
+    var kicker = (clean(C.kicker) ? plainText(C.kicker) : lead && lead.sec ? lead.sec : '').toUpperCase();
+    var status = lead ? lead.status.toUpperCase() : '';
+    var numeral = /^\d+$/.test(no) ? String(+no) : no;
+    var pub = clean(m.publisher) && !/^\[/.test(m.publisher) ? plainText(m.publisher).toUpperCase() : '', site = clean(m.site) && !/^\[/.test(m.site) ? plainText(m.site) : '';
+    function foot(color, y) {
+      if (pub) text(mx, y, pub, 32, CSS['Plex Mono'], 700, { ls: 0.12, fill: color });
+      if (site) text(W - mx, y, site, 32, CSS['Plex Mono'], 500, { anchor: 'end', fill: color, op: 0.8 });
     }
-    y += 70;
-    lines.forEach(function (l) { y += size * 0.86; text(W / 2, y, l, size, fam, 600, { anchor: 'middle' }); y += size * 0.1; });
-    if (clean(D.tagline)) { y += 70; text(W / 2, y, plainText(D.tagline), 46, 'Garamond Body', 400, { anchor: 'middle', italic: true, op: 0.85 }); }
-    y += 50;
-    out.push('<rect x="' + mx + '" y="' + y + '" width="' + maxW + '" height="9" fill="' + ink + '"/><rect x="' + mx + '" y="' + (y + 17) + '" width="' + maxW + '" height="3" fill="' + ink + '"/>');
-    y += 100;
-    text(mx, y, 'IN THIS ISSUE', 32, 'Plex Mono', 700, { ls: 0.16, fill: accent });
-    y += 34;
-    // The headlines, until the page is full.
-    var all = [];
-    ol.sections.forEach(function (s) { s.items.forEach(function (it) { all.push({ it: it, color: s.color }); }); });
-    var bottom = H - 230, shown = 0;
-    for (var i = 0; i < all.length; i++) {
-      var it = all[i].it, hl = wrap(it.plain, 58, 'Garamond Body', 600, false, maxW - 120), st = it.status && !/^\[/.test(it.status) ? it.status.toUpperCase() : '';
-      if (hl.length > 3) { hl = hl.slice(0, 3); hl[2] = hl[2].replace(/\s+\S*$/, '') + '\u2026'; }
-      var need = 36 + hl.length * 68 + (st ? 46 : 0) + 30;
-      if (y + need > bottom - (i < all.length - 1 ? 60 : 0)) break;
-      y += 36;
-      out.push('<rect x="' + mx + '" y="' + y + '" width="' + maxW + '" height="2" fill="' + ink + '" fill-opacity="0.18"/>');
-      y += 30;
-      text(mx, y + 50, pad2(it.n), 40, 'Plex Mono', 700, { fill: all[i].color });
-      hl.forEach(function (l, j) { text(mx + 120, y + 52 + j * 68, l, 58, 'Garamond Body', 600); });
-      y += hl.length * 68;
-      if (st) { y += 46; out.push('<circle cx="' + (mx + 129) + '" cy="' + (y - 10) + '" r="9" fill="' + all[i].color + '"/>'); text(mx + 150, y, st, 28, 'Plex Mono', 500, { ls: 0.1, op: 0.7 }); }
-      shown++;
+    rect(0, 0, W, H, bg);
+
+    if (layout === 'art') {
+      picture(0, 0, W, H);
+    } else if (layout === 'poster') {
+      var y = 118;
+      strip(y, ink); rect(mx, y + 28, maxW, 12, ink);
+      y = plate(y + 70, maxW, ink, false, 250) + 30;
+      // The issue number, huge and in outline, behind the cover line.
+      // With the other headlines listed, the number takes the space to their right; alone, it fills the foot.
+      var listing = C.showList && others.length, listW = Math.round(maxW * 0.56);
+      if (C.showNumber && numeral) bigNumber(W - mx + 20, H - 250, Math.round(H * 0.5), listing ? W - mx - (mx + listW + 50) : W * 0.95, { anchor: 'end', stroke: hi, sw: 12 });
+      var cx = mx;
+      if (kicker) cx += chip(cx, y, kicker, ink, bg, 34) + 18;
+      if (status) { rect(cx, y + 14, 32, 32, lead.color); text(cx + 46, y + 41, status, 34, CSS['Plex Mono'], 700, { ls: 0.12, fill: ink }); }
+      if (kicker || status) y += 100;
+      var f = coverLine(maxW, 4, 260);
+      y = drawLines(f, mx, y, ink);
+      rect(mx, y + 26, 320, 22, hi);
+      y += 120;
+      if (C.showList && others.length) {
+        text(mx, y, 'ALSO INSIDE', 30, CSS['Plex Mono'], 700, { ls: 0.18, fill: ink });
+        list(mx, y + 34, H - 240, listW, ink, 46, 3);
+      }
+      stripe(0, H - 200, W, 26);
+      foot(ink, H - 112);
+    } else if (layout === 'photo') {
+      if (img) picture(0, 0, W, H);
+      else {
+        defs.push('<linearGradient id="' + id + '-ph" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="' + hi + '" stop-opacity="0.55"/><stop offset="1" stop-color="' + dark + '" stop-opacity="0.65"/></linearGradient>');
+        out.push('<rect width="' + W + '" height="' + H + '" fill="url(#' + id + '-ph)"/>');
+        if (C.showNumber && numeral) bigNumber(W / 2, H * 0.62, Math.round(H * 0.42), W * 0.9, { anchor: 'middle', stroke: white, sw: 8, op: 0.35 });
+      }
+      var sh = C.shade / 100;
+      fade(0, H * 0.34, Math.min(1, sh * 1.1), 0, 1);
+      var py = 110;
+      strip(py, white);
+      py = plate(py + 60, maxW, white, false, 260);
+      rect(mx, py + 22, maxW, 10, hi);
+      // From the foot up: the stripe, the publisher, the other headlines, the cover line, the kicker.
+      var pf = coverLine(maxW, 3, 230), shownOthers = C.showList ? others.slice(0, 3) : [];
+      var listH = shownOthers.length ? 46 + shownOthers.length * 58 : 0;
+      var bottom = H - 150, lineTop = bottom - listH - (listH ? 60 : 0) - pf.lines.length * pf.lh;
+      var kTop = lineTop - (kicker || status ? 100 : 0);
+      fade(Math.max(H * 0.3, kTop - H * 0.18), H, 0, Math.min(1, sh * 1.25), 2);
+      var kx = mx;
+      if (kicker) kx += chip(kx, kTop, kicker, hi, dark, 34) + 22;
+      if (status) { rect(kx, kTop + 14, 32, 32, lead.color); text(kx + 46, kTop + 41, status, 34, CSS['Plex Mono'], 700, { ls: 0.12, fill: white }); }
+      drawLines(pf, mx, lineTop, white);
+      if (listH) {
+        var ly = bottom - listH + 30;
+        rect(mx, ly - 40, 140, 6, hi);
+        shownOthers.forEach(function (it, i) {
+          text(mx, ly + i * 58 + 30, pad2(it.n), 34, CSS['Plex Mono'], 700, { fill: hi });
+          text(mx + 90, ly + i * 58 + 30, shorten(it.plain, 40, 'Plex Sans Cond', 600, maxW - 100), 40, CSS['Plex Sans Cond'], 600, { fill: white });
+        });
+      }
+      foot(white, H - 74);
+      stripe(0, H - 26, W, 26);
+    } else if (layout === 'split') {
+      var sy = 118;
+      strip(sy, ink);
+      sy = plate(sy + 50, maxW, ink, true, 240) + 50;
+      var picTop = sy, picBottom = Math.round(H * (o.page ? 0.53 : 0.6));
+      if (img) picture(0, picTop, W, picBottom - picTop);
+      else {
+        rect(0, picTop, W, picBottom - picTop, hi);
+        if (C.showNumber && numeral) {
+          defs.push('<clipPath id="' + id + '-nclip"><rect x="0" y="' + picTop + '" width="' + W + '" height="' + (picBottom - picTop) + '"/></clipPath>');
+          out.push('<g clip-path="url(#' + id + '-nclip)">');
+          bigNumber(W / 2, picBottom - (picBottom - picTop) * 0.08, Math.round((picBottom - picTop) * 1.05), W * 0.9, { anchor: 'middle', fill: bg });
+          out.push('</g>');
+        }
+      }
+      if (kicker) chip(mx, picBottom - 100, kicker, ink, bg, 34);
+      stripe(0, picBottom, W, 24);
+      var ly2 = picBottom + 90;
+      if (status) { rect(mx, ly2 - 26, 30, 30, lead.color); text(mx + 44, ly2, status, 32, CSS['Plex Mono'], 700, { ls: 0.12, fill: ink }); ly2 += 40; }
+      var sf = coverLine(maxW, 3, 170);
+      ly2 = drawLines(sf, mx, ly2, ink) + 50;
+      if (C.showList && others.length) { rect(mx, ly2, maxW, 3, ink, 0.5); list(mx, ly2 + 34, H - 190, maxW, ink, 44, 1); }
+      rect(mx, H - 160, maxW, 4, ink);
+      foot(ink, H - 100);
+    } else {
+      // newsprint: the nameplate between rules, then every headline, the lead first.
+      var ny = 150;
+      strip(ny, ink); rect(mx, ny + 26, maxW, 3, ink);
+      ny = plate(ny + 70, maxW, ink, true, 270);
+      if (clean(D.tagline) && !/^\[/.test(D.tagline)) { ny += 70; text(W / 2, ny, plainText(D.tagline), 46, CSS['Garamond Body'], 400, { anchor: 'middle', italic: true, fill: ink, op: 0.85 }); }
+      ny += 50;
+      rect(mx, ny, maxW, 9, ink); rect(mx, ny + 17, maxW, 3, ink);
+      ny += 100;
+      text(mx, ny, 'IN THIS ISSUE', 32, CSS['Plex Mono'], 700, { ls: 0.16, fill: hi });
+      ny += 34;
+      var nb = H - 230, shownN = 0, ordered = lead ? [lead].concat(others) : others;
+      for (var i = 0; i < ordered.length; i++) {
+        var it2 = ordered[i], hl = wrap(it2.plain, 58, 'Garamond Body', 600, 0, maxW - 120);
+        if (hl.length > 3) { hl = hl.slice(0, 3); hl[2] = hl[2].replace(/\s+\S*$/, '') + '…'; }
+        var need = 36 + hl.length * 68 + (it2.status ? 46 : 0) + 30;
+        if (ny + need > nb - (i < ordered.length - 1 ? 60 : 0)) break;
+        ny += 36; rect(mx, ny, maxW, 2, ink, 0.18); ny += 30;
+        text(mx, ny + 50, pad2(it2.n), 40, CSS['Plex Mono'], 700, { fill: it2.color });
+        hl.forEach(function (l, j) { text(mx + 120, ny + 52 + j * 68, l, 58, CSS['Garamond Body'], 600, { fill: ink }); });
+        ny += hl.length * 68;
+        if (it2.status) { ny += 46; out.push('<circle cx="' + (mx + 129) + '" cy="' + (ny - 10) + '" r="9" fill="' + it2.color + '"/>'); text(mx + 150, ny, it2.status.toUpperCase(), 28, CSS['Plex Mono'], 500, { ls: 0.1, fill: ink, op: 0.7 }); }
+        shownN++;
+      }
+      if (shownN < ordered.length) { ny += 64; text(mx + 120, ny, '+ ' + (ordered.length - shownN) + ' more inside', 36, CSS['Garamond Body'], 400, { italic: true, fill: ink, op: 0.8 }); }
+      stripe(mx, H - 170, maxW, 10);
+      foot(ink, H - 108);
     }
-    if (shown < all.length) { y += 64; text(mx + 120, y, '+ ' + (all.length - shown) + ' more inside', 36, 'Garamond Body', 400, { italic: true, op: 0.8 }); }
-    // The foot: publisher and site.
-    var pub = clean(m.publisher) ? plainText(m.publisher).toUpperCase() : '', site = clean(m.site) ? plainText(m.site) : '';
-    out.push('<rect x="' + mx + '" y="' + (H - 170) + '" width="' + maxW + '" height="3" fill="' + ink + '"/>');
-    if (pub) text(mx, H - 112, pub, 32, 'Plex Mono', 700, { ls: 0.12 });
-    if (site) text(W - mx, H - 112, site, 32, 'Plex Mono', 500, { anchor: 'end', op: 0.75 });
     var size2 = o.standalone ? ' width="' + W + '" height="' + H + '"' : '';
-    return '<svg xmlns="http://www.w3.org/2000/svg" class="cover-svg" viewBox="0 0 ' + W + ' ' + H + '"' + size2 + ' role="img" aria-label="' + esc('Cover: ' + name + (no ? ', No. ' + no : '')) + '">'
-      + (o.fontCss ? '<defs><style>' + o.fontCss + '<\/style></defs>' : '') + out.join('') + '</svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" class="cover-svg" viewBox="0 0 ' + W + ' ' + H + '"' + size2 + ' preserveAspectRatio="xMidYMid slice" role="img" aria-label="' + esc('Cover: ' + name + (no ? ', No. ' + no : '') + (lead ? '. ' + line : '')) + '">'
+      + (o.fontCss || defs.length ? '<defs>' + (o.fontCss ? '<style>' + o.fontCss + '<\/style>' : '') + defs.join('') + '</defs>' : '') + out.join('') + '</svg>';
   }
 
   // ------------------------------------------------------------------ the ePUB
@@ -1813,7 +2028,7 @@ var WP = (function () {
     andList: andList, citeNames: citeNames, VISUAL_KINDS: VISUAL_KINDS, MONTHS: MONTHS, PAPER_ACCENT: PAPER_ACCENT, BRIEF_ACCENT: BRIEF_ACCENT, SOURCES_NOTE: SOURCES_NOTE, slug: slug, words: words, invertName: invertName,
     BOOK_ACCENT: BOOK_ACCENT, TRIMS: TRIMS, COVER_LAYOUTS: COVER_LAYOUTS, COVER_FONTS: COVER_FONTS, numberWord: numberWord, roman: roman, setMeasure: setMeasure,
     coverSvg: coverSvg, coverSize: coverSize, coverFamilies: coverFamilies, coverBg: coverBg, epubFiles: epubFiles, epub: epub, zipStore: zipStore, xhtml: xhtml, w3cDate: w3cDate,
-    DIGEST_ACCENT: DIGEST_ACCENT, SECTION_COLORS: SECTION_COLORS, digestStub: digestStub, addToSection: addToSection, keysInList: keysInList, statusFromRating: statusFromRating, digestSections: digestSections, digestOutline: digestOutline,
+    DIGEST_ACCENT: DIGEST_ACCENT, SECTION_COLORS: SECTION_COLORS, DIGEST_PALETTES: DIGEST_PALETTES, digestStub: digestStub, addToSection: addToSection, keysInList: keysInList, statusFromRating: statusFromRating, digestSections: digestSections, digestOutline: digestOutline,
     OSINT_TYPES: OSINT_TYPES, OSINT_KEYS: OSINT_KEYS, OSINT_TYPE_INFO: OSINT_TYPE_INFO, blankOsint: blankOsint, osintPreview: osintPreview, newOsintSource: newOsintSource, osintListFile: osintListFile, sourceKeyFor: keyFor
   };
 })();
