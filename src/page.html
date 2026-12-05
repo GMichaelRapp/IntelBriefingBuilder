@@ -114,6 +114,11 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
 #app .cover-prev svg { display: block; width: 100%; height: auto; }
 #app .cover-ctl { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 #app .sliders { display: grid; gap: 6px; font-size: 12.5px; }
+#app .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+#app .swatch { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px 5px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+#app .swatch:hover { border-color: var(--muted); }
+#app .swatch[aria-pressed="true"] { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+#app .swatch i { display: inline-block; width: 40px; height: 24px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
 #app .sliders label { display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 8px; }
 #app input[type="range"] { width: 100%; accent-color: var(--accent); }
 #app .sedit { border: 1px solid var(--accent); border-radius: 6px; background: var(--surface); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -214,7 +219,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
 <body>
 <div id="app">
   <header class="bar">
-    <h1><span class="mk"></span>eBook Builder <button type="button" class="ver zh-ver" data-zh-about="news" title="Quick start, what’s new and about">v2.1.0</button></h1>
+    <h1><span class="mk"></span>eBook Builder <button type="button" class="ver zh-ver" data-zh-about="news" title="Quick start, what’s new and about">v2.2.0</button></h1>
     <span class="seg kind" role="radiogroup" aria-label="What you are making">
       <label><input type="radio" name="kind" id="kindBook" value="book" checked><span>eBook</span></label>
       <label><input type="radio" name="kind" id="kindPaper" value="paper"><span>White paper</span></label>
@@ -240,7 +245,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
     <section class="editor" aria-label="Editor">
       <div class="tabs" role="tablist" id="tabs">
         <button type="button" role="tab" data-tab="paper" aria-selected="true">Paper</button>
-        <button type="button" role="tab" data-tab="cover" aria-selected="false" data-only="book">Cover</button>
+        <button type="button" role="tab" data-tab="cover" aria-selected="false" data-only="book digest">Cover</button>
         <button type="button" role="tab" data-tab="summary" aria-selected="false" data-only="paper">Summary</button>
         <button type="button" role="tab" data-tab="body" aria-selected="false">Body</button>
         <button type="button" role="tab" data-tab="visuals" aria-selected="false">Visuals</button>
@@ -419,7 +424,13 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
           <div class="cover-grid">
             <div class="cover-prev" id="coverPreview" aria-label="Cover preview"></div>
             <div class="cover-ctl">
-              <div class="field"><label for="c-layout">Layout</label><select id="c-layout" data-k="book.cover.layout">
+              <div class="field" data-only="digest" hidden><label for="dc-layout">Layout</label><select id="dc-layout" data-k="digest.cover.layout">
+                <option value="poster">Poster: a field of color, the cover line huge</option>
+                <option value="photo">Photo to every edge, the cover line over it</option>
+                <option value="split">Nameplate on color, a photo, the cover line below</option>
+                <option value="newsprint">Newsprint: every headline, like a front page</option>
+                <option value="art">Finished artwork: the image is the whole cover</option></select></div>
+              <div class="field" data-only="book"><label for="c-layout">Layout</label><select id="c-layout" data-k="book.cover.layout">
                 <option value="photo">Photo to every edge, text on a fade</option>
                 <option value="band">Photo above, text on a band of color</option>
                 <option value="framed">Framed photo between title and author</option>
@@ -428,7 +439,13 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
               <div class="field"><span class="label">Image</span>
                 <div class="row" style="grid-template-columns:auto auto 1fr;align-items:center"><button type="button" class="btn small" id="ccoverPick">Choose an image</button><button type="button" class="btn small quiet" id="ccoverClear">Remove</button><span class="hint" id="ccoverInfo"></span></div>
                 <input type="text" id="c-credit" data-k="meta.coverCaption" placeholder="Image credit (optional), printed on the copyright page"></div>
-              <div class="sliders">
+              <div class="sliders" data-only="digest" hidden>
+                <label>Across <input type="range" min="0" max="100" data-k="digest.cover.focusX"></label>
+                <label>Up and down <input type="range" min="0" max="100" data-k="digest.cover.focusY"></label>
+                <label>Zoom <input type="range" min="100" max="300" data-k="digest.cover.zoom"></label>
+                <label>Shade behind text <input type="range" min="0" max="100" data-k="digest.cover.shade"></label>
+              </div>
+              <div class="sliders" data-only="book">
                 <label>Across <input type="range" min="0" max="100" data-k="book.cover.focusX"></label>
                 <label>Up and down <input type="range" min="0" max="100" data-k="book.cover.focusY"></label>
                 <label>Zoom <input type="range" min="100" max="300" data-k="book.cover.zoom"></label>
@@ -437,6 +454,29 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
             </div>
           </div>
           <p class="hint" id="coverHint">For a finished cover made elsewhere, choose the last layout. Upright images about 1600 × 2400 pixels fit a 6 × 9 page best.</p>
+          <div data-only="digest" hidden>
+          <h2>Colors</h2>
+          <div class="swatches" id="dcPalettes" role="group" aria-label="Color sets"></div>
+          <div class="row" style="align-items:end;margin-top:10px">
+            <div class="field"><label for="dc-bg">Field</label><input type="color" id="dc-bg" data-k="digest.cover.bg"></div>
+            <div class="field"><label for="dc-ink">Text</label><input type="color" id="dc-ink" data-k="digest.cover.ink"></div>
+            <div class="field"><label for="dc-hi">Highlight</label><input type="color" id="dc-hi" data-k="digest.cover.hi"></div>
+          </div>
+          <p class="hint">Pick a set, then change any color. The photo layout sets its text in white over the shade, with the highlight for its labels; the field shows where there is no photo.</p>
+          <h2>Text</h2>
+          <div class="field"><label for="dc-lead">Lead story</label><select id="dc-lead" data-k="digest.cover.lead"></select></div>
+          <div class="field"><label for="dc-line">Cover line (optional)</label><input type="text" id="dc-line" data-k="digest.cover.line" placeholder="Leave empty to use the lead story’s headline"></div>
+          <div class="field"><label for="dc-kicker">Label above it (optional)</label><input type="text" id="dc-kicker" data-k="digest.cover.kicker" placeholder="Leave empty to use the lead story’s section"></div>
+          <div class="row">
+            <div class="field"><label for="dc-font">Nameplate face</label><select id="dc-font" data-k="digest.cover.font"><option value="display">Cormorant Garamond</option><option value="serif">EB Garamond</option><option value="sans">IBM Plex Sans Condensed, bold</option><option value="mono">IBM Plex Mono, bold</option></select></div>
+            <div class="field"><label for="dc-lineFont">Cover line face</label><select id="dc-lineFont" data-k="digest.cover.lineFont"><option value="sans">IBM Plex Sans Condensed, bold capitals</option><option value="display">Cormorant Garamond</option><option value="serif">EB Garamond</option><option value="mono">IBM Plex Mono, bold capitals</option></select></div>
+          </div>
+          <div class="field"><label for="dc-scale">Cover line size</label><input type="range" id="dc-scale" min="50" max="150" data-k="digest.cover.scale"></div>
+          <label class="check"><input type="checkbox" data-k="digest.cover.showList"> <span>List the other headlines</span></label>
+          <label class="check"><input type="checkbox" data-k="digest.cover.showNumber"> <span>Show the issue number large, behind the cover line</span></label>
+          <label class="check"><input type="checkbox" data-k="digest.cover.inPdf"> <span>Print the cover as the PDF’s first page (the ePUB always has it)</span></label>
+          </div>
+          <div data-only="book">
           <h2>Text</h2>
           <div class="field"><label for="c-kicker">Line above the title (optional)</label><input type="text" id="c-kicker" data-k="book.cover.kicker" placeholder="A Global Warning book"></div>
           <div class="row">
@@ -456,6 +496,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
           <label class="check"><input type="checkbox" data-k="book.cover.showSub"> <span>Show the subtitle</span></label>
           <label class="check"><input type="checkbox" data-k="book.cover.showAuthor"> <span>Show the authors</span></label>
           <label class="check"><input type="checkbox" data-k="book.cover.showPub"> <span>Show the publisher at the foot</span></label>
+          </div>
           <div><button type="button" class="btn small" id="coverSave">Save the cover as an image</button></div>
           <p class="hint">A JPEG, 1600 pixels wide, for a Substack post or a store listing. The ePUB carries the same picture as its cover.</p>
         </div>
@@ -664,8 +705,8 @@ var ZH_ABOUT = (function () {
 ZH_ABOUT.init({
   key: 'ebb-about',
   name: 'eBook Builder',
-  version: '2.1.0',
-  date: '3 December 2026',
+  version: '2.2.0',
+  date: '5 December 2026',
   repo: 'https://github.com/gmichaelrapp/IntelBriefingBuilder',
   tagline: 'Write an eBook, a white paper, an intelligence brief or a Sunday Digest in light markup and get finished pages: a PDF laid out for print, and for books and digests an ePUB for reading apps.',
   quick: [
@@ -677,21 +718,20 @@ ZH_ABOUT.init({
   ],
   quickMore: 'Your work is kept in this browser between visits, but a saved project file is the copy to trust.',
   news: [
+    { v: '2.2.0', date: '5 December 2026', items: [
+      '**A cover for the Sunday Digest.** The Cover tab now opens for digests: a poster with the cover line huge and the issue number in outline, a photo to every edge, a nameplate on color over a photo, a newsprint front page, or finished artwork.',
+      'Six color sets (Signal, Klein, Alarm, Phosphor, Ultraviolet, Newsprint), each color changeable; any item can lead, or write a cover line of your own.',
+      'The cover prints as the PDF’s first page and is the ePUB’s cover, and saves as an image for a Substack post.'] },
     { v: '2.1.0', date: '3 December 2026', items: [
       '**Sunday Digest.** A fourth choice at the top: a weekly issue of numbered items in sections, each told in three beats (what happened, why it matters, watch for) with its status under the headline and its sources at its foot.',
       '**Compile items from a source list.** Open a list from the OSINT Citation Generator or WOPR, tick the sources, and each becomes an item, with its status taken from the source’s rating.',
       'A watch list gathers every “Watch for” line. The PDF has a front page with “This week” and “In this issue”; the ePUB passes EPUBCheck, with a cover that lists the headlines.'] },
     { v: '2.0.1', date: '25 November 2026', items: [
       '**About this tool.** Press the version number beside the name for a quick start, what’s new, and where the tool comes from.',
-      'Published by Zero History, and now also at [zerohistory.net/tools/ebook](https://zerohistory.net/tools/ebook/). The GitHub Pages address keeps working.'] },
-    { v: '2.0', date: 'November 2026', items: [
-      '**eBooks:** cover, title and copyright pages, contents, parts and chapters, notes, and running heads, in four page sizes and two typefaces.',
-      '**Save ePUB:** an EPUB 3 package that passes EPUBCheck, with pop-up notes and embedded fonts.',
-      '**Cover designer:** five layouts, saved as an image too.',
-      '**Edit sources here:** every source has the Citation Generator’s fields, preview and checks, and edits go back out as a list file.'] }
+      'Published by Zero History, and now also at [zerohistory.net/tools/ebook](https://zerohistory.net/tools/ebook/). The GitHub Pages address keeps working.'] }
   ],
   about: [
-    'Version 2 of the White Paper Builder. White papers have a cover, contents, an executive summary, numbered sections with footnotes, appendices and an “About this paper” page; intelligence briefs have a full-bleed cover, numbered stories with “So, why does this matter?” boxes, and a Sources page; Sunday Digests have a front page, three-beat items in colored sections, a watch list, and a Sources page.',
+    'Version 2 of the White Paper Builder. White papers have a cover, contents, an executive summary, numbered sections with footnotes, appendices and an “About this paper” page; intelligence briefs have a full-bleed cover, numbered stories with “So, why does this matter?” boxes, and a Sources page; Sunday Digests have a cover, a front page, three-beat items in colored sections, a watch list, and a Sources page.',
     'Pages are laid out with Paged.js, and the fonts are built in, so the PDF looks the same on every computer. Made by G. Michael Rapp.'
   ],
   privacy: 'The tool runs entirely in your browser and nothing is sent anywhere. Your project is kept on this device until you save it as a file.',
