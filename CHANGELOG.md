@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1 — 6 December 2026
+
+- **Fixed:** the Sunday Digest's cover could be split across two pages in the PDF, leaving one of them blank or half drawn. It was printed on a named page, which Paged.js laid out with the ordinary margins, so the drawing overflowed. The cover is now printed on a first page with no margins, as the eBook's cover is, and stays whole on every layout.
+
 ## 2.2.0 — 5 December 2026: a cover for the Sunday Digest
 
 - **The Cover tab opens for digests**, with five layouts drawn from the issue itself:

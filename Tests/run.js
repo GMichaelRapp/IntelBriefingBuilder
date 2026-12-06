@@ -330,6 +330,7 @@ const rp = WP.render(digest(dsample));
 eq(/^<div class="dg"><section class="dg-cover"><svg /.test(rp.html), true, 'digest cover: printed as the PDF\'s first page');
 const noCov = digest(dsample); noCov.digest.cover.inPdf = false;
 eq(/dg-cover/.test(WP.render(noCov).html), false, 'digest cover: left out of the PDF when that is turned off');
+eq(/@page:first\{margin:0;\}/.test(rp.vars) + ':' + /@page:first\{margin:0;\}/.test(WP.render(noCov).vars) + ':' + /page:\s*cover/.test(WP.render(digest(dsample)).html), 'true:false:false', 'digest cover: printed on a first page with no margins, not a named page, so Paged.js keeps it whole');
 const photoNo = digest(dsample); photoNo.digest.cover.layout = 'photo';
 eq(WP.render(photoNo).problems.some((p) => /cover has no photo yet/.test(p.msg) && p.where === 'cover'), true, 'digest checks: a photo layout with no photo is noted');
 
