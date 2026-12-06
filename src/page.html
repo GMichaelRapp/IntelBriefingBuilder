@@ -219,7 +219,7 @@ body { background: var(--bg); color: var(--ink); font-family: var(--ui); font-si
 <body>
 <div id="app">
   <header class="bar">
-    <h1><span class="mk"></span>eBook Builder <button type="button" class="ver zh-ver" data-zh-about="news" title="Quick start, what’s new and about">v2.2.0</button></h1>
+    <h1><span class="mk"></span>eBook Builder <button type="button" class="ver zh-ver" data-zh-about="news" title="Quick start, what’s new and about">v2.2.1</button></h1>
     <span class="seg kind" role="radiogroup" aria-label="What you are making">
       <label><input type="radio" name="kind" id="kindBook" value="book" checked><span>eBook</span></label>
       <label><input type="radio" name="kind" id="kindPaper" value="paper"><span>White paper</span></label>
@@ -705,8 +705,8 @@ var ZH_ABOUT = (function () {
 ZH_ABOUT.init({
   key: 'ebb-about',
   name: 'eBook Builder',
-  version: '2.2.0',
-  date: '5 December 2026',
+  version: '2.2.1',
+  date: '6 December 2026',
   repo: 'https://github.com/gmichaelrapp/IntelBriefingBuilder',
   tagline: 'Write an eBook, a white paper, an intelligence brief or a Sunday Digest in light markup and get finished pages: a PDF laid out for print, and for books and digests an ePUB for reading apps.',
   quick: [
@@ -718,10 +718,11 @@ ZH_ABOUT.init({
   ],
   quickMore: 'Your work is kept in this browser between visits, but a saved project file is the copy to trust.',
   news: [
-    { v: '2.2.0', date: '5 December 2026', items: [
+    { v: '2.2', date: '5–6 December 2026', items: [
       '**A cover for the Sunday Digest.** The Cover tab now opens for digests: a poster with the cover line huge and the issue number in outline, a photo to every edge, a nameplate on color over a photo, a newsprint front page, or finished artwork.',
       'Six color sets (Signal, Klein, Alarm, Phosphor, Ultraviolet, Newsprint), each color changeable; any item can lead, or write a cover line of your own.',
-      'The cover prints as the PDF’s first page and is the ePUB’s cover, and saves as an image for a Substack post.'] },
+      'The cover prints as the PDF’s first page and is the ePUB’s cover, and saves as an image for a Substack post.',
+      '**2.2.1:** the cover no longer splits across two pages, leaving one blank, after the layout is changed.'] },
     { v: '2.1.0', date: '3 December 2026', items: [
       '**Sunday Digest.** A fourth choice at the top: a weekly issue of numbered items in sections, each told in three beats (what happened, why it matters, watch for) with its status under the headline and its sources at its foot.',
       '**Compile items from a source list.** Open a list from the OSINT Citation Generator or WOPR, tick the sources, and each becomes an item, with its status taken from the source’s rating.',

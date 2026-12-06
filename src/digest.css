@@ -173,7 +173,8 @@ a.fn[data-footnote-call] { display: inline; margin: 0; padding: 0; float: none; 
 .pagedjs_footnote_content.pagedjs_footnote_empty { padding-top: 0; }
 .pagedjs_footnote_content.pagedjs_footnote_empty::before { content: none; }
 
-/* The cover, when it is printed as the first page: edge to edge, with no footer. */
-@page cover { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
-.dg .dg-cover { page: cover; width: 816px; height: 1055px; overflow: hidden; break-after: page; }
+/* The cover, when it is printed as the first page: edge to edge, with no footer. The page script
+   sets the first page's margins to 0 when there is a cover (a named page is laid out with the
+   ordinary margins by Paged.js, which split the drawing across two pages). */
+.dg .dg-cover { width: 816px; height: 1055px; overflow: hidden; break-after: page; }
 .dg .dg-cover svg { display: block; width: 100%; height: 100%; }

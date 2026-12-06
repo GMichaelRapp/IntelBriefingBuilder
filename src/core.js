@@ -1269,7 +1269,8 @@ var WP = (function () {
       var foot = name + (no ? ' · No. ' + no : '') + (dateTxt ? ' · ' + dateTxt : '');
       var vars = ':root{--wp-accent:' + accent + ';--wp-paper:#FFFFFF;}';
       var fbox = 'font-family:"Plex Mono",monospace;font-size:10px;line-height:14px;letter-spacing:0.08em;text-transform:uppercase;color:#565C61;vertical-align:top;padding-top:12px;border-top:1px solid #16191C;margin-top:30px;';
-      var running = '@page{@bottom-left{content:"' + cssStr(foot) + '";' + fbox + '}@bottom-right{content:counter(page) " / " counter(pages);' + fbox + 'color:#16191C;font-weight:700;}}';
+      var running = '@page{@bottom-left{content:"' + cssStr(foot) + '";' + fbox + '}@bottom-right{content:counter(page) " / " counter(pages);' + fbox + 'color:#16191C;font-weight:700;}}'
+        + (coverPage ? '@page:first{margin:0;}' : '');
       return {
         html: '<div class="dg">' + front + body + watch + srcs + colo + '</div>',
         vars: vars + running, problems: problems, stats: stats,
